@@ -20,6 +20,7 @@ data class CountryJson(
     val name: String,
     @SerialName("numista_issuer") val numistaIssuer: String,
     val order: Int,
+    val aliases: List<String> = emptyList(),
 )
 
 @Serializable

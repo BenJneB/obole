@@ -26,11 +26,10 @@
 
 ```mermaid
 flowchart LR
-    subgraph PC["PC (une fois, puis à chaque mise à jour du catalogue)"]
+    subgraph PC["PC (à chaque mise à jour du catalogue)"]
         X[Exports Eurik .xls] --> S[scripts Python du dépôt]
         N[API Numista] --> S
         S --> C[euro_catalog.json<br/>dans l'APK]
-        S --> I[eurik_import.json<br/>ma collection]
     end
     subgraph TEL[Téléphone]
         A[Appli Obole<br/>Kotlin + Compose] <--> R[(Room<br/>+ photos)]
@@ -38,14 +37,14 @@ flowchart LR
         A -- export / sauvegarde --> F[Fichiers : Drive, Téléchargements...]
     end
     C --> A
-    I -- sélection du fichier --> A
+    E[Exports Eurik .xls<br/>sur le téléphone] -- sélection des fichiers --> A
 ```
 
 - **Le catalogue euro est livré dans l'APK**, construit sur le PC.
   - L'appli n'a jamais besoin de Numista pour afficher les grilles, et ne consomme pas de quota.
   - Une nouvelle version du catalogue = une nouvelle version de l'APK. L'appli fusionne alors le catalogue sans toucher à ma collection.
-- **L'import Eurik** passe par un script PC qui convertit les `.xls` en JSON.
-  - Lire du `.xls` sur Android demanderait Apache POI, trop lourd pour un import unique.
+- **L'import Eurik se fait sur le téléphone** (décision du 2026-12-13, option 1) : l'appli lit directement les `.xls`
+  exportés par Eurik, avec un petit lecteur écrit pour Obole (Apache POI pèserait plusieurs Mo).
 - **Le dépôt Obole actuel** garde le Python comme boîte à outils PC.
   - Il fournit le client Numista avec cache et quota, déjà testé, ainsi que le parseur Eurik.
   - L'appli vit dans `android/`, avec son propre workflow CI.
@@ -139,8 +138,9 @@ photo         id, item_id, side, path, thumb_path
 - **Fini quand :** le catalogue contient les 752 commémos et les grilles Allemagne, Belgique et France complètes avec les lettres DE, en moins de 800 requêtes Numista.
 
 ### Phase A2 — Import de ma collection Eurik
-- Script PC `scripts/eurik_to_json.py` : il produit `eurik_import.json` à partir de mes quantités, référencées par `catalog_key`.
-- Appli : Réglages → « Importer depuis Eurik » (sélection du fichier) :
+- Lecteur `.xls` (OLE2 + BIFF8) et parseur Eurik en Kotlin, testés sur des fichiers synthétiques
+  (`scripts/make_eurik_test_files.py`) et, en local seulement, sur mes vrais exports.
+- Appli : Réglages → « Importer depuis Eurik » (sélection de RegCoins et/ou CommCoins) :
   - aperçu avant d'appliquer : à créer, quantités différentes, lignes inconnues ;
   - le réimport ne crée pas de doublons et ne supprime jamais rien.
 - Les commémos deviennent des `item` reliés. Les courantes deviennent des exemplaires « à préciser » par série × valeur.
@@ -203,7 +203,13 @@ photo         id, item_id, side, path, thumb_path
 - Le rapport détaillé est dans `data/eurik/catalog-report.txt` : 37 rattachements incertains, 44 commémos non reliées, dont les annonces 2026-2027.
 - Décision : la v1 PC (serveur + PWA) n'est plus utilisée ni maintenue. Le Python ne sert plus qu'à reconstruire le catalogue.
 
+## 8 ter. Résultat de la phase A2 (2026-12-13)
+- Import sur le téléphone, vérifié avec mes exports : 301 lignes reconnues, 0 inconnue, 404 pièces (135 commémos, soit 202 exemplaires ; 202 pièces courantes « à placer »). Réimporter : 0 ajout.
+- Le lecteur `.xls` lit mes deux fichiers à l'identique de xlrd (800 lignes, 0 écart).
+- Suivi : table `eurik_import` (dernière quantité importée par ligne) ; un réimport n'ajoute que la hausse, une baisse est montrée puis ignorée.
+- Correspondance : commémos par pays + année + série + titre Eurik (2 lignes identiques → les 2 pièces de même titre, dans l'ordre) ; courantes par pays + année de début + libellé de série.
+
 ## 9. Que devient le code v1
-- `backend/` reste comme **outils PC** : client Numista, cache, quota, parseur Eurik. Ils servent uniquement à construire le catalogue (A1) et le fichier d'import Eurik (A2). Le serveur FastAPI n'est plus déployé.
+- `backend/` reste comme **outils PC** : client Numista, cache, quota, parseur Eurik. Ils servent uniquement à construire le catalogue (A1). Le serveur FastAPI n'est plus déployé.
 - `frontend/` (PWA) est gelé. Le supprimer ou l'archiver est une décision à prendre plus tard, pas dans ce plan.
 - Le serveur Windows (tâche planifiée « Obole - serveur », Ollama) peut être arrêté et désinstallé quand je veux.

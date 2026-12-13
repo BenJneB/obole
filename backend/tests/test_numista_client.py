@@ -114,3 +114,11 @@ def test_poc_cache_is_imported(tmp_path):
     with Session(engine) as session:
         assert session.get(ApiUsage, "2026-11").numista_requests == 54
     engine.dispose()
+
+
+def test_type_issues_list_response_is_cached(numista_client, fake_numista):
+    issues = run(numista_client.type_issues(112, lang="fr"))
+    assert [i["mint_letter"] for i in issues] == ["A", "D"]
+    assert run(numista_client.type_issues(112, lang="fr")) == issues
+    assert fake_numista.paths() == ["/types/112/issues"]  # 2e appel : depuis le cache
+    assert numista_client.used_this_month() == 1

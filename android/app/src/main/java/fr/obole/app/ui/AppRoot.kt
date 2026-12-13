@@ -21,6 +21,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import fr.obole.app.R
+import fr.obole.app.data.db.CoinEntity
 
 /**
  * Racine de l'interface : 5 onglets (navigation simple, sans bibliothèque, comme FreeDrop).
@@ -52,8 +53,14 @@ fun AppRoot() {
         ) {
             Text(stringResource(tab.title), style = MaterialTheme.typography.headlineSmall)
             when (tab) {
-                Tab.Euro -> Placeholder(R.string.placeholder_euro)
-                Tab.Commemo -> Placeholder(R.string.placeholder_commemo)
+                Tab.Euro -> {
+                    CatalogSummaryView(CoinEntity.KIND_REGULAR)
+                    Placeholder(R.string.placeholder_euro)
+                }
+                Tab.Commemo -> {
+                    CatalogSummaryView(CoinEntity.KIND_COMMEMORATIVE)
+                    Placeholder(R.string.placeholder_commemo)
+                }
                 Tab.Coins -> Placeholder(R.string.placeholder_coins)
                 Tab.Banknotes -> Placeholder(R.string.placeholder_banknotes)
                 Tab.Settings -> SettingsPlaceholder()

@@ -3,7 +3,8 @@
 Collection de pièces euro, commémoratives, autres pièces et billets, **entièrement sur le téléphone** : pas de
 serveur, export complet à tout moment. Plan et phases : [`../OBOLE-PLAN-V2.md`](../OBOLE-PLAN-V2.md).
 
-> État : **phase A0** (squelette). Les 5 onglets s'affichent ; leur contenu arrive dans les phases suivantes.
+> État : **phase A1** (catalogue euro chargé). Les onglets Euro et Commémo résument le catalogue ; grilles et listes
+> arrivent en A3/A4.
 
 ## 1. Créer la clé de signature (une seule fois)
 
@@ -67,9 +68,18 @@ ses propres données.
 **Signature en local** (facultatif) : copie `.env.example` en `.env` (ignoré par git) et remplis-le.
 
 Organisation du code (`app/src/main/java/fr/obole/app/`) :
-- `MainActivity.kt` : point d'entrée ;
+- `MainActivity.kt`, `OboleApp.kt` : points d'entrée ; `AppContainer` (dépendances) charge le catalogue au démarrage ;
+- `data/db/` : base Room (`OboleDatabase`, schémas versionnés dans `app/schemas/`) ;
+- `data/catalog/` : lecture de `assets/euro_catalog.json` et fusion dans la base (par `key`, sans jamais supprimer) ;
 - `ui/` : écrans Compose (`AppRoot` : barre des 5 onglets ; `Tab` : liste des onglets) ;
 - `ui/theme/` : thème sombre et or.
+
+## Catalogue euro (`app/src/main/assets/euro_catalog.json`)
+
+« Tout ce qui existe » : séries et commémoratives d'Eurik, années et ateliers de Numista. Il est construit sur le PC
+(`uv run --project backend python scripts/build_euro_catalog.py`, voir OBOLE-PLAN-V2.md) et ne contient aucune donnée
+de ma collection. Le reconstruire (nouvelles commémos...) puis publier un APK : l'appli fusionne la nouvelle version
+au démarrage, ma collection reste reliée aux mêmes pièces.
 
 Sauvegarde Android (`res/xml/`) : base et réglages ; la clé Numista et les photos en sont exclues (les photos vont
 dans la sauvegarde ZIP de l'appli, phase A6).

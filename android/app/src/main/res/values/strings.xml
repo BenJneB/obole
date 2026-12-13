@@ -11,8 +11,35 @@
     <string name="title_coins">Autres pièces</string>
     <string name="title_banknotes">Billets</string>
     <string name="title_settings">Réglages</string>
-    <string name="placeholder_euro">Le catalogue euro arrive en phase A1, ma collection Eurik en A2.</string>
-    <string name="placeholder_commemo">Les 2 € commémoratives arrivent en phase A1 (catalogue) et A2 (import Eurik).</string>
+    <string name="placeholder_euro">Grilles par pays en phase A3 ; ma collection Eurik en A2.</string>
+    <string name="placeholder_commemo">Liste des commémoratives en phase A4 ; ma collection Eurik en A2.</string>
+    <string name="catalog_loading">Chargement du catalogue…</string>
+    <plurals name="catalog_regular">
+        <item quantity="one">%1$d pièce courante</item>
+        <item quantity="many">%1$d de pièces courantes</item>
+        <item quantity="other">%1$d pièces courantes</item>
+    </plurals>
+    <plurals name="catalog_commemorative">
+        <item quantity="one">%1$d commémorative</item>
+        <item quantity="many">%1$d de commémoratives</item>
+        <item quantity="other">%1$d commémoratives</item>
+    </plurals>
+    <plurals name="catalog_countries">
+        <item quantity="one">dans %1$d pays</item>
+        <item quantity="many">dans %1$d de pays</item>
+        <item quantity="other">dans %1$d pays</item>
+    </plurals>
+    <plurals name="catalog_with_mints">
+        <item quantity="one">dont %1$d avec lettres d\'atelier</item>
+        <item quantity="many">dont %1$d de pièces avec lettres d\'atelier</item>
+        <item quantity="other">dont %1$d avec lettres d\'atelier</item>
+    </plurals>
+    <plurals name="catalog_variants">
+        <item quantity="one">dont %1$d variété</item>
+        <item quantity="many">dont %1$d de variétés</item>
+        <item quantity="other">dont %1$d variétés</item>
+    </plurals>
+    <string name="catalog_version">Catalogue %1$s</string>
     <string name="placeholder_coins">Les autres pièces arrivent en phase A5.</string>
     <string name="placeholder_banknotes">Les billets arrivent en phase A5.</string>
     <string name="placeholder_settings">Import, export et sauvegarde arrivent en phases A2 et A6.</string>

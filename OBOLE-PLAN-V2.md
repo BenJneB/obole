@@ -194,6 +194,15 @@ photo         id, item_id, side, path, thumb_path
 - Variétés hors complétion par défaut, avec un réglage pour les inclure.
 - Grille : une case par année ; les lettres d'atelier sont visibles et modifiables dans le panneau de la case.
 
+## 8 bis. Résultat de la phase A1 (2026-12-13)
+- Catalogue : 46 séries, 3 995 cases courantes (3 985 reliées à Numista, 1 567 avec lettres d'atelier), 749 commémoratives (705 reliées à Numista). 601 requêtes Numista au total.
+- Choix faits en construisant :
+  - une recherche Numista par pays sur la catégorie « Coins » (147) ; on trie ensuite les courantes (catégorie 1, plus les « non circulantes » des micro-États) et les commémoratives (catégorie 2 et les 2 € non circulantes d'une seule année) ;
+  - **une année absente de Numista dans une série connue est considérée comme non émise** et retirée (205 cases, par exemple : Estonie certaines années, 2 € allemande 2007) ;
+  - seules 2 cases restent « de repli » (Vatican : Siège vacant 2005, Léon XIV 2026).
+- Le rapport détaillé est dans `data/eurik/catalog-report.txt` : 37 rattachements incertains, 44 commémos non reliées, dont les annonces 2026-2027.
+- Décision : la v1 PC (serveur + PWA) n'est plus utilisée ni maintenue. Le Python ne sert plus qu'à reconstruire le catalogue.
+
 ## 9. Que devient le code v1
 - `backend/` reste comme **outils PC** : client Numista, cache, quota, parseur Eurik. Ils servent uniquement à construire le catalogue (A1) et le fichier d'import Eurik (A2). Le serveur FastAPI n'est plus déployé.
 - `frontend/` (PWA) est gelé. Le supprimer ou l'archiver est une décision à prendre plus tard, pas dans ce plan.

@@ -88,14 +88,14 @@ class NumistaClient:
         self.network_requests += 1
 
     # --- cache -----------------------------------------------------------------
-    def _cache_get(self, key: str) -> dict | None:
+    def _cache_get(self, key: str) -> dict | list | None:
         with Session(self.engine) as session:
             row = session.get(NumistaCache, key)
             if row and utcnow() - row.fetched_at < CACHE_TTL:
                 return json.loads(row.response_json)
         return None
 
-    def _cache_put(self, key: str, data: dict) -> None:
+    def _cache_put(self, key: str, data: dict | list) -> None:
         with Session(self.engine) as session:
             session.merge(NumistaCache(key=key, response_json=json.dumps(data, ensure_ascii=False)))
             session.commit()
@@ -152,23 +152,24 @@ class NumistaClient:
         return response
 
     @staticmethod
-    def _json(response: httpx.Response) -> dict:
+    def _json(response: httpx.Response, expected: type = dict):
+        """Corps JSON de la réponse, du type attendu (objet, ou liste pour /types/{id}/issues)."""
         try:
             data = response.json()
         except ValueError as exc:
             raise NumistaError(f"Numista : réponse illisible ({response.text[:200]})") from exc
-        if not isinstance(data, dict):
+        if not isinstance(data, expected):
             raise NumistaError(f"Numista : réponse inattendue ({response.text[:200]})")
         return data
 
-    async def get(self, path: str, params: dict | None = None) -> dict:
-        """GET du catalogue, avec cache (90 jours)."""
+    async def get(self, path: str, params: dict | None = None, expected: type = dict):
+        """GET du catalogue, avec cache (90 jours). `expected` : dict, ou list pour une réponse en liste."""
         params = {k: v for k, v in (params or {}).items() if v is not None}
         key = cache_key(path, params)
         cached = self._cache_get(key)
-        if cached is not None:
+        if isinstance(cached, expected):
             return cached
-        data = self._json(await self._send("GET", path, params=params))
+        data = self._json(await self._send("GET", path, params=params), expected)
         self._cache_put(key, data)
         return data
 
@@ -235,16 +236,21 @@ class NumistaClient:
         date: str | None = None,
         lang: str = "en",
         count: int = 5,
+        page: int | None = None,
     ) -> dict:
         """GET /types. `date` = année grégorienne (ou plage "1800-1850")."""
         params = {
             "q": q, "issuer": issuer, "object_type": object_type, "date": date,
-            "lang": lang, "count": count, "order": "relevance" if q else None,
+            "lang": lang, "count": count, "order": "relevance" if q else None, "page": page,
         }
         return await self.get("/types", params)
 
     async def get_type(self, type_id: int, lang: str = "en") -> dict:
         return await self.get(f"/types/{type_id}", {"lang": lang})
+
+    async def type_issues(self, type_id: int, lang: str = "en") -> list[dict]:
+        """GET /types/{id}/issues : millésimes d'un type (année, marques d'atelier, tirage...), en liste."""
+        return await self.get(f"/types/{type_id}/issues", {"lang": lang}, expected=list)
 
 
 def _error_message(response: httpx.Response) -> str:

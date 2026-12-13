@@ -6,7 +6,7 @@ import io
 import json
 
 import pytest
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFilter
 
 from app import storage
 from app.services import collection_sync as sync
@@ -45,6 +45,27 @@ def test_crop_keeps_two_coins_side_by_side():
     ImageDraw.Draw(img).ellipse((700, 620, 1040, 960), fill=(90, 90, 100))
     x0, _, x1, _ = crop.find_object_box(img)
     assert x0 <= 100 and x1 >= 1040
+
+
+def test_crop_finds_small_coin_on_patterned_background():
+    """Vraie photo de téléphone : petite pièce sur un tissu gris à grandes lettres blanches, avec
+    une ombre. Le fond n'est pas uni : c'est la densité de détails (la gravure) qui trouve la pièce."""
+    img = Image.new("RGB", (1530, 2040), (150, 150, 150))
+    draw = ImageDraw.Draw(img)
+    draw.rectangle((0, 0, 1530, 300), fill=(235, 235, 235))  # grande lettre blanche
+    draw.ellipse((900, 200, 1700, 1300), outline=(235, 235, 235), width=140)
+    draw.rectangle((0, 1300, 450, 2040), fill=(40, 40, 40))  # ombre
+    img = img.filter(ImageFilter.GaussianBlur(8))  # bords doux, comme sur une photo
+    # Relief de la pièce : détails de quelques pixels, qui survivent à la réduction
+    engraving = Image.effect_noise((105, 105), 90).resize((420, 420), Image.NEAREST).convert("RGB")
+    mask = Image.new("L", (420, 420))
+    ImageDraw.Draw(mask).ellipse((0, 0, 419, 419), fill=255)
+    img.paste(engraving, (600, 860), mask)
+
+    assert crop._plain_background_box(img) is None  # première méthode : fond non uni
+    x0, y0, x1, y1 = crop.find_object_box(img)
+    assert x0 <= 600 and y0 <= 860 and x1 >= 1020 and y1 >= 1280  # pièce entière
+    assert (x1 - x0) * (y1 - y0) < 0.15 * 1530 * 2040  # et pas toute la photo
 
 
 @pytest.mark.parametrize("img", [

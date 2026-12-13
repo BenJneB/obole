@@ -4,15 +4,18 @@ Principe : sur une photo prise « sur un fond uni » (consigne de l'écran Ajout
 fond se lit sur les bords de l'image. Les pixels nettement différents de ce fond forment l'objet ;
 on garde le cadre englobant des grandes taches (deux pièces côte à côte = les deux) avec une marge.
 
-Le recadrage est prudent : si le fond n'est pas uni, si rien ne se détache, ou si l'objet remplit
-déjà la photo, l'image est rendue telle quelle. Les fichiers originaux ne sont jamais modifiés :
+Si le fond n'est pas uni (tissu à motifs, ombre), seconde méthode : l'objet est la zone la plus
+riche en détails fins (relief, gravure), nettement plus grande que toute autre zone détaillée.
+
+Le recadrage est prudent : si aucune méthode ne donne un résultat net, ou si l'objet remplit déjà
+la photo, l'image est rendue telle quelle. Les fichiers originaux ne sont jamais modifiés :
 seules l'image envoyée au modèle et les miniatures sont recadrées.
 """
 
 from collections import deque
 from statistics import median
 
-from PIL import Image, ImageFilter
+from PIL import Image, ImageChops, ImageFilter
 
 WORK_SIDE = 160  # analyse sur une copie réduite : rapide (~25 000 pixels) et insensible au bruit fin
 BORDER_RATIO = 0.04  # épaisseur des bandes de bord qui servent à estimer le fond
@@ -22,6 +25,12 @@ KEEP_COMPONENT_RATIO = 0.15  # taches gardées : au moins 15 % de la plus grande
 MIN_OBJECT_AREA = 0.02  # objet trop petit (< 2 % de la photo) : sans doute du bruit
 MAX_OBJECT_AREA = 0.80  # objet déjà cadré (> 80 % de la photo) : inutile de recadrer
 MARGIN_RATIO = 0.08  # marge ajoutée autour de l'objet (fraction de sa taille)
+
+# Seconde méthode (fond à motifs) : densité de détails fins
+DETAIL_SIDE = 320  # plus fin que WORK_SIDE : la gravure d'une petite pièce doit rester visible
+DETAIL_MIN_LEVEL = 8  # densité minimale (0-255) pour compter comme « détaillé »
+DETAIL_DOMINANCE = 3  # la zone retenue doit être au moins 3 fois plus grande que la suivante
+DETAIL_MIN_FILL = 0.5  # et compacte : au moins la moitié de son cadre (pièce, billet)
 
 
 def _percentile(values: list[int], ratio: float) -> int:
@@ -55,8 +64,55 @@ def _components(mask: list[bool], width: int, height: int) -> list[tuple[int, tu
     return found
 
 
+def _scaled_box(
+    img: Image.Image, box: tuple[int, int, int, int], width: int, height: int
+) -> tuple[int, int, int, int] | None:
+    """Cadre `box` (repère width×height) avec marge, ramené au repère de `img` ; None si l'objet
+    est trop petit (bruit) ou remplit déjà la photo."""
+    x0, y0, x1, y1 = box
+    box_area = (x1 - x0) * (y1 - y0) / (width * height)
+    if not MIN_OBJECT_AREA <= box_area <= MAX_OBJECT_AREA:
+        return None
+    margin_x, margin_y = round((x1 - x0) * MARGIN_RATIO), round((y1 - y0) * MARGIN_RATIO)
+    x0, y0 = max(0, x0 - margin_x), max(0, y0 - margin_y)
+    x1, y1 = min(width, x1 + margin_x), min(height, y1 + margin_y)
+    scale_x, scale_y = img.width / width, img.height / height
+    return (
+        int(x0 * scale_x), int(y0 * scale_y),
+        min(img.width, round(x1 * scale_x)), min(img.height, round(y1 * scale_y)),
+    )
+
+
+def _detail_box(img: Image.Image) -> tuple[int, int, int, int] | None:
+    """Seconde méthode : zone dense en détails fins, nettement dominante et compacte."""
+    work = img.convert("L")
+    work.thumbnail((DETAIL_SIDE, DETAIL_SIDE))
+    width, height = work.size
+    if width < 16 or height < 16:
+        return None
+    # Détail fin = écart à une version floutée (passe-haut), puis densité locale de ce détail :
+    # les grands aplats et les bords nets d'un motif de tissu restent faibles, la gravure non
+    high_pass = ImageChops.difference(work, work.filter(ImageFilter.GaussianBlur(2)))
+    density = list(high_pass.filter(ImageFilter.BoxBlur(max(3, width // 40))).get_flattened_data())
+    threshold = max(DETAIL_MIN_LEVEL, _percentile(density, 0.97) * 0.5)
+    components = sorted(_components([v > threshold for v in density], width, height), reverse=True)
+    if not components:
+        return None
+    area, box = components[0]
+    runner_up = components[1][0] if len(components) > 1 else 0
+    box_area = (box[2] - box[0]) * (box[3] - box[1])
+    if area < runner_up * DETAIL_DOMINANCE or area < box_area * DETAIL_MIN_FILL:
+        return None
+    return _scaled_box(img, box, width, height)
+
+
 def find_object_box(img: Image.Image) -> tuple[int, int, int, int] | None:
     """Cadre (gauche, haut, droite, bas) de l'objet dans `img` (déjà redressée), ou None."""
+    return _plain_background_box(img) or _detail_box(img)
+
+
+def _plain_background_box(img: Image.Image) -> tuple[int, int, int, int] | None:
+    """Première méthode : objet qui se détache d'un fond uni (couleur lue sur les bords)."""
     work = img.convert("RGB")
     work.thumbnail((WORK_SIDE, WORK_SIDE))
     width, height = work.size
@@ -92,21 +148,11 @@ def find_object_box(img: Image.Image) -> tuple[int, int, int, int] | None:
         return None
     largest = max(area for area, _ in components)
     kept = [box for area, box in components if area >= largest * KEEP_COMPONENT_RATIO]
-    x0, y0 = min(b[0] for b in kept), min(b[1] for b in kept)
-    x1, y1 = max(b[2] for b in kept), max(b[3] for b in kept)
-
-    box_area = (x1 - x0) * (y1 - y0) / (width * height)
-    if not MIN_OBJECT_AREA <= box_area <= MAX_OBJECT_AREA:
-        return None
-
-    margin_x, margin_y = round((x1 - x0) * MARGIN_RATIO), round((y1 - y0) * MARGIN_RATIO)
-    x0, y0 = max(0, x0 - margin_x), max(0, y0 - margin_y)
-    x1, y1 = min(width, x1 + margin_x), min(height, y1 + margin_y)
-    scale_x, scale_y = img.width / width, img.height / height
-    return (
-        int(x0 * scale_x), int(y0 * scale_y),
-        min(img.width, round(x1 * scale_x)), min(img.height, round(y1 * scale_y)),
+    box = (
+        min(b[0] for b in kept), min(b[1] for b in kept),
+        max(b[2] for b in kept), max(b[3] for b in kept),
     )
+    return _scaled_box(img, box, width, height)
 
 
 def autocrop(img: Image.Image) -> Image.Image:

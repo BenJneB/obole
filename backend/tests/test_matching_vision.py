@@ -32,6 +32,34 @@ def test_issuer_match(index, country, code):
     assert index.match(country)[0] == code
 
 
+@pytest.mark.parametrize(
+    ("country", "code"),
+    [
+        # Mot court contenu dans un nom long : rejeté (WRatio les notait 90)
+        ("Marianne", None),  # lu sur une 2 euro française -> donnait des quarters américains
+        ("Paris", None),
+        ("Republic", None),
+        ("None", None),  # « pas de pays » écrit en toutes lettres par le modèle
+        ("Unknown", None),
+        ("RF", "france"),  # alias
+        ("République Française", "france"),
+        ("Federal Republic of Germany", "germany_frg"),  # nom long, ordre différent : accepté
+    ],
+)
+def test_issuer_match_rejects_partial_names(country, code):
+    issuers = [
+        {"code": "france", "name": "France"},
+        {"code": "northern_mariana_islands", "name": "Northern Mariana Islands"},
+        {"code": "mariannes_fr", "name": "Îles Mariannes du Nord"},
+        {"code": "ertl_notgeld", "name": "Ertl, Parish of"},
+        {"code": "alcatraz", "name": "Alcatraz, Free Republic of"},
+        {"code": "senons_gaule", "name": "Senones"},
+        {"code": "unknown", "name": "Unknown"},
+        {"code": "germany_frg", "name": "Germany, Federal Republic of"},
+    ]
+    assert matching.IssuerIndex(issuers, []).match(country)[0] == code
+
+
 # --- requêtes ----------------------------------------------------------------------------------
 
 
@@ -158,3 +186,50 @@ def test_prepare_image_resizes(tmp_path):
     with Image.open(io.BytesIO(base64.b64decode(vision.prepare_image(path)))) as img:
         assert img.format == "JPEG"
         assert max(img.size) == vision.MAX_SIDE
+
+
+# --- corrections après lecture du modèle -------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("country", "inscriptions", "expected"),
+    [
+        ("Russia", ["25° ANNIVERSAIRE", "RF", "2017"], "France"),  # vraie lecture de gemma4:e4b
+        ("Germany", ["République Française"], "France"),
+        (None, ["ESPAÑA 2005"], "Spain"),
+        ("Germany", ["FRANKFURT", "BRF"], "Germany"),  # « RF » dans un mot : ignoré
+        ("Russia", ["РФ"], "Russia"),  # cyrillique : ce n'est pas la marque française
+        ("Japan", [], "Japan"),
+    ],
+)
+def test_country_marks_override_model_country(country, inscriptions, expected):
+    extraction = {"country": country, "inscriptions": inscriptions, "search_keywords": []}
+    assert vision.apply_country_marks(extraction)["country"] == expected
+
+
+def test_country_mark_drops_keywords_of_wrong_country():
+    extraction = {
+        "country": "Russia", "inscriptions": ["RF"],
+        "search_keywords": ["Russia", "25th Anniversary", "RF"],
+    }
+    assert vision.apply_country_marks(extraction)["search_keywords"] == ["25th Anniversary"]
+
+
+def test_results_ranked_by_exact_denomination_then_single_year():
+    # Ordre réel de Numista pour « 2 Euro », France, 2017 (extrait) : la bonne fiche était 10e
+    types = [
+        {"id": 98, "title": "2 Euro Cents", "min_year": 1999, "max_year": 2026},
+        {"id": 6375, "title": "1 Euro (2nd map)", "min_year": 2007, "max_year": 2021},
+        {"id": 6376, "title": "2 Euros (2nd map)", "min_year": 2007, "max_year": 2021},
+        {"id": 102697, "title": "2 Euros (Auguste Rodin)", "min_year": 2017, "max_year": 2017},
+        {"id": 122799, "title": "2 Euros (Pink ribbon)", "min_year": 2017, "max_year": 2017},
+        {"id": 98701, "title": "20 Euros Marianne (liberty)", "min_year": 2017, "max_year": 2017},
+    ]
+    extraction = {
+        "denomination_text": "2 Euro", "year": 2017, "year_visible": True,
+        "is_commemorative_guess": True,
+    }
+    ranked = [t["id"] for t in matching.rank_types(types, extraction)]
+    assert ranked[:3] == [102697, 122799, 6376]
+    # Sans valeur lue, l'ordre de Numista est conservé
+    assert matching.rank_types(types, {}) == types

@@ -4,7 +4,9 @@ import asyncio
 import base64
 import io
 import json
+import re
 import time
+import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -44,6 +46,54 @@ EXTRACTION_SCHEMA: dict = {
         "description", "is_commemorative_guess", "search_keywords",
     ],
 }
+
+# Marques nationales sans ambiguïté : si le modèle les transcrit, elles priment sur son « country ».
+# Constat sur de vraies photos : gemma4:e4b lit « RF » sur une 2 euro française mais répond
+# « Germany » ou « Russia », même quand le prompt explique la marque. Comparaison en majuscules
+# sans accents, sur des mots entiers.
+COUNTRY_MARKS: list[tuple[str, str]] = [
+    (r"RF|REPUBLIQUE FRANCAISE", "France"),
+    (r"HELVETIA|CONFOEDERATIO HELVETICA", "Switzerland"),
+    (r"DEUTSCHLAND|DEUTSCHES REICH", "Germany"),
+    (r"BELGIQUE|BELGIE|BELGIEN", "Belgium"),
+    (r"ESPANA", "Spain"),
+    (r"REPUBBLICA ITALIANA", "Italy"),
+    (r"NEDERLAND|NEDERLANDEN", "Netherlands"),
+    (r"EIRE", "Ireland"),
+    (r"SUOMI", "Finland"),
+    (r"OSTERREICH", "Austria"),
+    (r"REPUBLICA PORTUGUESA", "Portugal"),
+    (r"CITTA DEL VATICANO", "Vatican City"),
+    (r"UNITED STATES OF AMERICA", "United States"),
+]
+
+
+def _plain(text: str) -> str:
+    decomposed = unicodedata.normalize("NFKD", text.upper())
+    return "".join(c for c in decomposed if not unicodedata.combining(c))
+
+
+def apply_country_marks(extraction: dict) -> dict:
+    """Corrige le pays d'après une marque nationale transcrite dans les inscriptions.
+
+    Seul l'alphabet latin est reconnu (le « РФ » cyrillique de la Russie n'est pas « RF »).
+    Les mots-clés qui reprenaient le pays erroné sont retirés : ils fausseraient la recherche.
+    """
+    text = " | ".join(_plain(i) for i in extraction.get("inscriptions") or [] if isinstance(i, str))
+    for pattern, country in COUNTRY_MARKS:
+        if not re.search(rf"(?<![A-Z]){pattern}(?![A-Z])", text):
+            continue
+        wrong = (extraction.get("country") or "").strip().lower()
+        if wrong != country.lower():
+            extraction["country"] = country
+            extraction["country_confidence"] = 1.0
+            extraction["search_keywords"] = [
+                k for k in extraction.get("search_keywords") or []
+                if not isinstance(k, str) or k.strip().lower() not in (wrong, "rf")
+            ]
+        break
+    return extraction
+
 
 # Prompt en anglais : les modèles open source suivent mieux les consignes en anglais.
 PROMPT = """You are a numismatic expert. The image(s) show ONE coin, banknote or token.
@@ -219,7 +269,9 @@ async def identify(
     prompt = PROMPT.format(
         sides=SIDES_TWO if len(images) == 2 else SIDES_ONE, max_inscriptions=MAX_INSCRIPTIONS
     )
-    return await chat_json(
+    result = await chat_json(
         list(encoded), prompt, EXTRACTION_SCHEMA,
         ollama_url=ollama_url, model=model, num_ctx=num_ctx, timeout=timeout, transport=transport,
     )
+    apply_country_marks(result.extraction)
+    return result

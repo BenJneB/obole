@@ -34,7 +34,14 @@ class CatalogLoader(private val db: OboleDatabase, private val openAsset: () -> 
         return db.withTransaction {
             val existing = dao.coinIds().associate { it.key to it.id }
             val retiredBefore = dao.retiredCount()
-            dao.upsertCountries(catalog.countries.map { CountryEntity(it.code, it.name, it.numistaIssuer, it.order) })
+            dao.upsertCountries(
+                catalog.countries.map {
+                    CountryEntity(
+                        it.code, it.name, it.numistaIssuer, it.order,
+                        it.aliases.joinToString(CountryEntity.ALIAS_SEPARATOR),
+                    )
+                },
+            )
             // Tout marquer « retiré », puis remettre ce que le catalogue contient (retired = false)
             dao.retireAllSeries()
             dao.upsertSeries(

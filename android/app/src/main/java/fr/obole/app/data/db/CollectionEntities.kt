@@ -1,0 +1,40 @@
+package fr.obole.app.data.db
+
+import androidx.room.Entity
+import androidx.room.ForeignKey
+import androidx.room.Index
+import androidx.room.PrimaryKey
+
+/**
+ * Un objet de ma collection (phase A2 : pièces euro ; autres pièces et billets en A5).
+ * Pièce euro du catalogue : `euroCoinId`, avec sa lettre d'atelier si je la connais.
+ * Exemplaires « à préciser » (import RegCoins : quantité par série × valeur, sans année) : `euroSeriesKey` +
+ * `cents`, sans `euroCoinId` ; je les place ensuite année par année (phase A3).
+ */
+@Entity(
+    tableName = "items",
+    foreignKeys = [ForeignKey(entity = CoinEntity::class, parentColumns = ["id"], childColumns = ["euroCoinId"])],
+    indices = [Index("euroCoinId"), Index("euroSeriesKey", "cents")],
+)
+data class ItemEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val quantity: Int,
+    val euroCoinId: Long? = null,
+    val mintMark: String? = null,
+    val euroSeriesKey: String? = null,
+    val cents: Int? = null,
+    val notes: String? = null,
+    val createdAt: Long,
+    val updatedAt: Long,
+)
+
+/**
+ * Dernière quantité importée d'Eurik pour une ligne (« C:<pièce> » ou « R:<série>:<centimes> »). Un réimport
+ * n'ajoute que la hausse depuis : réimporter le même fichier ne change rien, une baisse ne retire rien.
+ */
+@Entity(tableName = "eurik_import")
+data class EurikImportEntity(
+    @PrimaryKey val key: String,
+    val quantity: Int,
+    val importedAt: Long,
+)

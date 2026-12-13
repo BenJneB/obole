@@ -11,8 +11,8 @@
     <string name="title_coins">Autres pièces</string>
     <string name="title_banknotes">Billets</string>
     <string name="title_settings">Réglages</string>
-    <string name="placeholder_euro">Grilles par pays en phase A3 ; ma collection Eurik en A2.</string>
-    <string name="placeholder_commemo">Liste des commémoratives en phase A4 ; ma collection Eurik en A2.</string>
+    <string name="placeholder_euro">Grilles par pays en phase A3.</string>
+    <string name="placeholder_commemo">Liste des commémoratives en phase A4.</string>
     <string name="catalog_loading">Chargement du catalogue…</string>
     <plurals name="catalog_regular">
         <item quantity="one">%1$d pièce courante</item>
@@ -42,6 +42,66 @@
     <string name="catalog_version">Catalogue %1$s</string>
     <string name="placeholder_coins">Les autres pièces arrivent en phase A5.</string>
     <string name="placeholder_banknotes">Les billets arrivent en phase A5.</string>
-    <string name="placeholder_settings">Import, export et sauvegarde arrivent en phases A2 et A6.</string>
+    <string name="placeholder_settings">Export et sauvegarde arrivent en phase A6.</string>
+    <string name="import_title">Importer depuis Eurik</string>
+    <string name="import_help">Dans Eurik, exporte la monnaie courante et les commémoratives (fichiers RegCoins_….xls et CommCoins_….xls), puis choisis-les ici. Un aperçu s\'affiche avant d\'importer ; réimporter n\'ajoute que les hausses et ne retire jamais rien.</string>
+    <string name="import_choose">Choisir les fichiers</string>
+    <string name="import_working">Lecture…</string>
+    <string name="import_apply">Importer</string>
+    <string name="import_cancel">Annuler</string>
+    <string name="import_again">Importer d\'autres fichiers</string>
+    <string name="import_show">Voir la liste</string>
+    <string name="import_hide">Masquer la liste</string>
+    <string name="import_read_error">Lecture du fichier impossible (%1$s)</string>
+    <plurals name="import_new">
+        <item quantity="one">%1$d ligne nouvelle</item>
+        <item quantity="many">%1$d de lignes nouvelles</item>
+        <item quantity="other">%1$d lignes nouvelles</item>
+    </plurals>
+    <plurals name="import_increased">
+        <item quantity="one">%1$d quantité en hausse</item>
+        <item quantity="many">%1$d de quantités en hausse</item>
+        <item quantity="other">%1$d quantités en hausse</item>
+    </plurals>
+    <plurals name="import_pieces">
+        <item quantity="one">%1$d pièce à ajouter</item>
+        <item quantity="many">%1$d de pièces à ajouter</item>
+        <item quantity="other">%1$d pièces à ajouter</item>
+    </plurals>
+    <plurals name="import_decreased">
+        <item quantity="one">%1$d quantité en baisse, ignorée (rien n\'est retiré)</item>
+        <item quantity="many">%1$d de quantités en baisse, ignorées (rien n\'est retiré)</item>
+        <item quantity="other">%1$d quantités en baisse, ignorées (rien n\'est retiré)</item>
+    </plurals>
+    <plurals name="import_skipped">
+        <item quantity="one">%1$d ligne d\'Eurik ignorée (vide ou illisible)</item>
+        <item quantity="many">%1$d de lignes d\'Eurik ignorées (vides ou illisibles)</item>
+        <item quantity="other">%1$d lignes d\'Eurik ignorées (vides ou illisibles)</item>
+    </plurals>
+    <plurals name="import_unknown">
+        <item quantity="one">%1$d pièce possédée absente du catalogue, non importée</item>
+        <item quantity="many">%1$d de pièces possédées absentes du catalogue, non importées</item>
+        <item quantity="other">%1$d pièces possédées absentes du catalogue, non importées</item>
+    </plurals>
+    <plurals name="import_done">
+        <item quantity="one">Importé : %1$d pièce (%2$d lignes).</item>
+        <item quantity="many">Importé : %1$d de pièces (%2$d lignes).</item>
+        <item quantity="other">Importé : %1$d pièces (%2$d lignes).</item>
+    </plurals>
+    <plurals name="owned_commemoratives">
+        <item quantity="one">Ma collection : %1$d commémorative sur %2$d</item>
+        <item quantity="many">Ma collection : %1$d de commémoratives sur %2$d</item>
+        <item quantity="other">Ma collection : %1$d commémoratives sur %2$d</item>
+    </plurals>
+    <plurals name="owned_variants">
+        <item quantity="one">+ %1$d variété</item>
+        <item quantity="many">+ %1$d de variétés</item>
+        <item quantity="other">+ %1$d variétés</item>
+    </plurals>
+    <plurals name="to_place">
+        <item quantity="one">Ma collection : %1$d pièce à placer dans les grilles</item>
+        <item quantity="many">Ma collection : %1$d de pièces à placer dans les grilles</item>
+        <item quantity="other">Ma collection : %1$d pièces à placer dans les grilles</item>
+    </plurals>
     <string name="version">Version %1$s</string>
 </resources>

@@ -19,6 +19,27 @@ import fr.obole.app.R
 import fr.obole.app.appContainer
 import fr.obole.app.data.db.CoinEntity
 
+/** Ma collection pour ce type : commémoratives possédées, ou pièces courantes à placer (import Eurik). */
+@Composable
+private fun CollectionLine(kind: String, catalogCoins: Int) {
+    val dao = LocalContext.current.appContainer.database.collectionDao()
+    val style = MaterialTheme.typography.bodyLarge
+    val color = MaterialTheme.colorScheme.primary
+    if (kind == CoinEntity.KIND_COMMEMORATIVE) {
+        val owned by remember { dao.ownedCommemoratives() }.collectAsStateWithLifecycle(initialValue = null)
+        val summary = owned ?: return
+        if (summary.pieces == 0) return
+        var text = pluralStringResource(R.plurals.owned_commemoratives, summary.owned, summary.owned, catalogCoins)
+        if (summary.ownedVariants > 0) {
+            text += " " + pluralStringResource(R.plurals.owned_variants, summary.ownedVariants, summary.ownedVariants)
+        }
+        Text(text, style = style, color = color)
+    } else {
+        val toPlace by remember { dao.toPlaceCount() }.collectAsStateWithLifecycle(initialValue = 0)
+        if (toPlace > 0) Text(pluralStringResource(R.plurals.to_place, toPlace, toPlace), style = style, color = color)
+    }
+}
+
 /**
  * Phase A1 : ce que contient le catalogue chargé (vérification sur le téléphone). Les grilles (A3) et la liste des
  * commémoratives (A4) remplaceront cette carte.
@@ -48,6 +69,7 @@ fun CatalogSummaryView(kind: String) {
                 Text(pluralStringResource(R.plurals.catalog_with_mints, current.withMints, current.withMints))
             }
             Text(pluralStringResource(R.plurals.catalog_variants, current.variants, current.variants))
+            CollectionLine(kind, catalogCoins = current.coins - current.variants)
             Text(
                 stringResource(R.string.catalog_version, current.version),
                 style = MaterialTheme.typography.bodySmall,

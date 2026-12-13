@@ -3,8 +3,8 @@
 Collection de pièces euro, commémoratives, autres pièces et billets, **entièrement sur le téléphone** : pas de
 serveur, export complet à tout moment. Plan et phases : [`../OBOLE-PLAN-V2.md`](../OBOLE-PLAN-V2.md).
 
-> État : **phase A1** (catalogue euro chargé). Les onglets Euro et Commémo résument le catalogue ; grilles et listes
-> arrivent en A3/A4.
+> État : **phase A2** (catalogue euro + import de ma collection Eurik). Les onglets Euro et Commémo résument le
+> catalogue et ma collection ; grilles et listes arrivent en A3/A4.
 
 ## 1. Créer la clé de signature (une seule fois)
 
@@ -71,8 +71,14 @@ Organisation du code (`app/src/main/java/fr/obole/app/`) :
 - `MainActivity.kt`, `OboleApp.kt` : points d'entrée ; `AppContainer` (dépendances) charge le catalogue au démarrage ;
 - `data/db/` : base Room (`OboleDatabase`, schémas versionnés dans `app/schemas/`) ;
 - `data/catalog/` : lecture de `assets/euro_catalog.json` et fusion dans la base (par `key`, sans jamais supprimer) ;
+- `data/eurik/` : lecteur `.xls` (`XlsReader`), parseur des exports Eurik et import dans ma collection (`EurikImporter`) ;
 - `ui/` : écrans Compose (`AppRoot` : barre des 5 onglets ; `Tab` : liste des onglets) ;
 - `ui/theme/` : thème sombre et or.
+
+Tests de l'import Eurik : fichiers synthétiques dans `app/src/test/resources/eurik/` (régénérés par
+`uv run --project backend python scripts/make_eurik_test_files.py`). `RealEurikFilesTest` lit en plus mes vrais
+exports s'ils sont dans `data/eurik/` (jamais versionné) et écrit son bilan dans `app/build/eurik-real/` ; il est
+ignoré ailleurs, en CI notamment.
 
 ## Catalogue euro (`app/src/main/assets/euro_catalog.json`)
 

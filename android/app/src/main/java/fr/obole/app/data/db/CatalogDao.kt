@@ -29,6 +29,12 @@ interface CatalogDao {
     @Upsert
     suspend fun upsertCountries(countries: List<CountryEntity>)
 
+    @Query("SELECT * FROM euro_countries ORDER BY sortOrder")
+    suspend fun countries(): List<CountryEntity>
+
+    @Query("SELECT * FROM euro_series WHERE retired = 0")
+    suspend fun activeSeries(): List<SeriesEntity>
+
     /*
      * Retrait : tout marquer « retiré » avant la fusion, qui remet retired = 0 sur ce que contient le catalogue.
      * (Pas de `NOT IN (:keys)` : ~5 000 clés dépassent la limite de 999 variables SQLite d'Android < 11.)

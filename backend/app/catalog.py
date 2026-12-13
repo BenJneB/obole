@@ -390,6 +390,7 @@ def _country(country: EuroCountry, order: int) -> dict:
         "name": country.name,
         "numista_issuer": country.numista_issuer,
         "order": order,
+        "aliases": list(country.aliases),  # autres écritures du nom (import Eurik dans l'appli)
     }
 
 

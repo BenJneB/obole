@@ -78,6 +78,7 @@ private fun Placeholder(text: Int) {
 private fun SettingsPlaceholder() {
     val context = LocalContext.current
     val version = context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
+    EurikImportView()
     Placeholder(R.string.placeholder_settings)
     Text(
         stringResource(R.string.version, version),

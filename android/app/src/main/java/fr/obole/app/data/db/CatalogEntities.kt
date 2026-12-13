@@ -1,5 +1,6 @@
 package fr.obole.app.data.db
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -24,7 +25,13 @@ data class CountryEntity(
     val name: String,
     val numistaIssuer: String,
     val sortOrder: Int,
-)
+    /** Autres écritures du nom (« Saint Marin »), séparées par ALIAS_SEPARATOR : import Eurik. */
+    @ColumnInfo(defaultValue = "") val aliases: String = "",
+) {
+    companion object {
+        const val ALIAS_SEPARATOR = "|"
+    }
+}
 
 /** Série de pièces courantes d'un pays (une effigie, un dessin) sur une période. */
 @Entity(tableName = "euro_series", indices = [Index("country")])

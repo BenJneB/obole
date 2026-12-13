@@ -11,14 +11,8 @@
     <string name="title_coins">Autres pièces</string>
     <string name="title_banknotes">Billets</string>
     <string name="title_settings">Réglages</string>
-    <string name="placeholder_euro">Grilles par pays en phase A3.</string>
     <string name="placeholder_commemo">Liste des commémoratives en phase A4.</string>
     <string name="catalog_loading">Chargement du catalogue…</string>
-    <plurals name="catalog_regular">
-        <item quantity="one">%1$d pièce courante</item>
-        <item quantity="many">%1$d de pièces courantes</item>
-        <item quantity="other">%1$d pièces courantes</item>
-    </plurals>
     <plurals name="catalog_commemorative">
         <item quantity="one">%1$d commémorative</item>
         <item quantity="many">%1$d de commémoratives</item>
@@ -28,11 +22,6 @@
         <item quantity="one">dans %1$d pays</item>
         <item quantity="many">dans %1$d de pays</item>
         <item quantity="other">dans %1$d pays</item>
-    </plurals>
-    <plurals name="catalog_with_mints">
-        <item quantity="one">dont %1$d avec lettres d\'atelier</item>
-        <item quantity="many">dont %1$d de pièces avec lettres d\'atelier</item>
-        <item quantity="other">dont %1$d avec lettres d\'atelier</item>
     </plurals>
     <plurals name="catalog_variants">
         <item quantity="one">dont %1$d variété</item>
@@ -104,4 +93,28 @@
         <item quantity="other">Ma collection : %1$d pièces à placer dans les grilles</item>
     </plurals>
     <string name="version">Version %1$s</string>
+    <string name="euro_total">Toutes les pièces courantes : %1$d / %2$d (%3$d %%)</string>
+    <string name="sort_name">Nom</string>
+    <string name="sort_percent">%</string>
+    <plurals name="to_place_short">
+        <item quantity="one">%1$d à placer</item>
+        <item quantity="many">%1$d de pièces à placer</item>
+        <item quantity="other">%1$d à placer</item>
+    </plurals>
+    <string name="back">← Pays</string>
+    <string name="missing_only">Manquantes</string>
+    <string name="series_unique">Série</string>
+    <string name="variant">variété</string>
+    <string name="to_place_series">À placer : %1$s</string>
+    <string name="sets_only_short">BU</string>
+    <string name="sets_only">Coffrets uniquement</string>
+    <string name="total_owned">Possédées : %1$d</string>
+    <string name="no_mint_mark">Sans lettre</string>
+    <string name="mint_mark">Atelier %1$s</string>
+    <string name="place_here">Placer ici un exemplaire à préciser (reste : %1$d) :</string>
+    <string name="condition">État</string>
+    <string name="notes">Notes</string>
+    <string name="save_notes">Enregistrer les notes</string>
+    <string name="include_variants">Compter les variétés dans la complétion</string>
+    <string name="include_variants_help">Erreurs, pièces colorées, poinçons… Désactivé : seules les pièces normales comptent dans les %.</string>
 </resources>

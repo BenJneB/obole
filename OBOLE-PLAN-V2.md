@@ -209,6 +209,13 @@ photo         id, item_id, side, path, thumb_path
 - Suivi : table `eurik_import` (dernière quantité importée par ligne) ; un réimport n'ajoute que la hausse, une baisse est montrée puis ignorée.
 - Correspondance : commémos par pays + année + série + titre Eurik (2 lignes identiques → les 2 pièces de même titre, dans l'ordre) ; courantes par pays + année de début + libellé de série.
 
+## 8 quater. Résultat de la phase A3 (2026-12-13)
+- Onglet Euro : liste des pays (drapeau, barre, possédées / existantes, %, « à placer » ; tri nom ou %), puis grille par série (années × valeurs) avec filtre « manquantes ».
+- Case : or = possédée (quantité au-delà de 1), grise = manquante, bord or = un exemplaire de la série est à placer, « BU » = connue seulement en coffrets (d'après Numista).
+- Panneau d'une case : − / + sans lettre et par atelier, « placer ici » (au choix de la lettre) depuis le lot « à placer », état (FDC, SUP, TTB, TB, B) et notes.
+- Réglage « Compter les variétés dans la complétion » (désactivé par défaut).
+- Base v3 : état et notes par pièce dans `coin_notes`, à part des objets. `items` ne contient que des exemplaires réels (un objet ramené à 0 est supprimé).
+
 ## 9. Que devient le code v1
 - `backend/` reste comme **outils PC** : client Numista, cache, quota, parseur Eurik. Ils servent uniquement à construire le catalogue (A1). Le serveur FastAPI n'est plus déployé.
 - `frontend/` (PWA) est gelé. Le supprimer ou l'archiver est une décision à prendre plus tard, pas dans ce plan.

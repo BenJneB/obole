@@ -9,19 +9,26 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import fr.obole.app.appContainer
+import kotlinx.coroutines.launch
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import fr.obole.app.R
-import fr.obole.app.data.db.CoinEntity
+import fr.obole.app.ui.euro.EuroTab
 
 /**
  * Racine de l'interface : 5 onglets (navigation simple, sans bibliothèque, comme FreeDrop).
@@ -53,12 +60,9 @@ fun AppRoot() {
         ) {
             Text(stringResource(tab.title), style = MaterialTheme.typography.headlineSmall)
             when (tab) {
-                Tab.Euro -> {
-                    CatalogSummaryView(CoinEntity.KIND_REGULAR)
-                    Placeholder(R.string.placeholder_euro)
-                }
+                Tab.Euro -> EuroTab()
                 Tab.Commemo -> {
-                    CatalogSummaryView(CoinEntity.KIND_COMMEMORATIVE)
+                    CommemorativeSummaryView()
                     Placeholder(R.string.placeholder_commemo)
                 }
                 Tab.Coins -> Placeholder(R.string.placeholder_coins)
@@ -78,6 +82,7 @@ private fun Placeholder(text: Int) {
 private fun SettingsPlaceholder() {
     val context = LocalContext.current
     val version = context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
+    VariantsSetting()
     EurikImportView()
     Placeholder(R.string.placeholder_settings)
     Text(
@@ -85,4 +90,23 @@ private fun SettingsPlaceholder() {
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
+}
+
+/** Réglage : variétés comptées ou non dans les % de complétion. */
+@Composable
+private fun VariantsSetting() {
+    val settings = LocalContext.current.appContainer.settings
+    val include by settings.includeVariants.collectAsStateWithLifecycle(initialValue = false)
+    val scope = rememberCoroutineScope()
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.include_variants))
+            Text(
+                stringResource(R.string.include_variants_help),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Switch(checked = include, onCheckedChange = { scope.launch { settings.setIncludeVariants(it) } })
+    }
 }

@@ -4,6 +4,9 @@ import android.app.Application
 import android.content.Context
 import android.util.Log
 import fr.obole.app.data.catalog.CatalogLoader
+import fr.obole.app.data.collection.CollectionRepository
+import fr.obole.app.data.settings.AppSettings
+import fr.obole.app.data.settings.settingsDataStore
 import fr.obole.app.data.db.OboleDatabase
 import fr.obole.app.data.eurik.EurikImporter
 import kotlinx.coroutines.CoroutineExceptionHandler
@@ -32,7 +35,9 @@ class AppContainer(context: Context) {
             CoroutineExceptionHandler { _, e -> Log.w("OboleApp", "Tâche de fond échouée", e) },
     )
     val database = OboleDatabase.create(context)
-    val eurikImporter = EurikImporter(database)
+    val settings = AppSettings(context.settingsDataStore)
+    val collection = CollectionRepository(database, settings.includeVariants)
+    val eurikImporter = EurikImporter(database, collection)
     private val catalogLoader = CatalogLoader(database) {
         context.assets.open(CatalogLoader.ASSET).reader()
     }

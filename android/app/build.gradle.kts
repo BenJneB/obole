@@ -1,0 +1,114 @@
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.compose)
+}
+
+// Valeurs locales : variable d'environnement, sinon ligne `NOM=valeur` du fichier android/.env (ignoré par git,
+// modèle dans android/.env.example). Le fichier est relu à chaque build.
+val dotEnv: Map<String, String> = providers.fileContents(rootProject.layout.projectDirectory.file(".env")).asText.orNull
+    ?.lineSequence()
+    ?.map(String::trim)
+    ?.filter { it.isNotEmpty() && !it.startsWith("#") && '=' in it }
+    ?.associate { it.substringBefore('=').trim() to it.substringAfter('=').trim().removeSurrounding("\"") }
+    .orEmpty()
+fun env(name: String): String? =
+    (providers.environmentVariable(name).orNull ?: dotEnv[name])?.takeIf { it.isNotBlank() }
+
+// Signature stable des APK distribués : fournie par GitHub Actions (secrets du dépôt, voir android/README.md)
+// ou, en local, par des variables du même nom (environnement ou .env). Sans elle, l'APK release est signé avec la
+// clé de debug : il s'installe, mais ne pourra pas être mis à jour par un APK signé avec la vraie clé.
+// Chemin relatif : lu depuis android/app/.
+val keystorePath = env("ANDROID_KEYSTORE_FILE")
+val keystore = keystorePath?.let { file(it) }?.takeIf { it.isFile }
+val storePass = env("ANDROID_KEYSTORE_PASSWORD")
+val alias = env("ANDROID_KEY_ALIAS")
+val keyPass = env("ANDROID_KEY_PASSWORD")
+// Les quatre valeurs ou rien : une clé sans mot de passe ferait échouer assembleRelease.
+val signingComplete = keystore != null && storePass != null && alias != null && keyPass != null
+when {
+    keystorePath != null && keystore == null ->
+        logger.warn("Keystore introuvable (${file(keystorePath)}) : APK release signé avec la clé de debug.")
+    keystorePath == null && (storePass != null || alias != null || keyPass != null) ->
+        logger.warn("ANDROID_KEYSTORE_FILE manquant : APK release signé avec la clé de debug.")
+    keystore != null && !signingComplete ->
+        logger.warn("Signature incomplète (mot de passe ou alias manquant) : APK release signé avec la clé de debug.")
+}
+
+// Numéro de version : numéro du passage GitHub Actions, pour que chaque APK s'installe par-dessus le précédent.
+// Même calcul dans .github/workflows/android.yml (VERSION_CODE / VERSION_NAME).
+val buildNumber = env("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
+
+android {
+    namespace = "fr.obole.app"
+    // API 37.1 : exigée par Compose 1.13 (compose-bom 2026.12.00) ; targetSdk reste 37.
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
+
+    defaultConfig {
+        applicationId = "fr.obole.app"
+        minSdk = 26
+        targetSdk = 37
+        versionCode = buildNumber
+        versionName = "2.0.$buildNumber"
+    }
+
+    signingConfigs {
+        if (signingComplete) {
+            create("release") {
+                storeFile = keystore
+                storePassword = storePass
+                keyAlias = alias
+                keyPassword = keyPass
+            }
+        }
+    }
+
+    buildTypes {
+        // APK de développement (installé par USB) : autre paquet, nommé « Obole dev » (src/debug/res), pour
+        // cohabiter avec l'APK release signé par la CI.
+        debug {
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-dev"
+        }
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    buildFeatures {
+        compose = true
+    }
+
+    // Android Lint (./gradlew lintDebug, job « Lint » de la CI) : le moindre avertissement fait échouer.
+    lint {
+        warningsAsErrors = true
+        abortOnError = true
+        disable += setOf("GradleDependency", "AndroidGradlePluginVersion", "NewerVersionAvailable")
+    }
+}
+
+// En CI, un avertissement du compilateur Kotlin fait échouer le build (en local, il reste un avertissement).
+kotlin {
+    compilerOptions {
+        allWarningsAsErrors = env("CI") == "true"
+    }
+}
+
+dependencies {
+    implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.activity.compose)
+    implementation(platform(libs.compose.bom))
+    implementation(libs.compose.ui)
+    implementation(libs.compose.material3)
+    implementation(libs.lifecycle.runtime.compose)
+    testImplementation(libs.junit)
+}

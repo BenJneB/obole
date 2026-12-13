@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sauvegarde Android jusqu'à Android 11 : tout, sauf la clé Numista saisie dans Réglages (DataStore « secrets »,
+     phase A5) et les photos (trop lourdes : elles sont dans la sauvegarde ZIP, phase A6).
+     Android 12+ : data_extraction_rules.xml. -->
+<full-backup-content>
+    <exclude domain="file" path="datastore/secrets.preferences_pb" />
+    <exclude domain="file" path="photos/" />
+</full-backup-content>

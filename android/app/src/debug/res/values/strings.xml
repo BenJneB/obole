@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- APK de développement : distinct de l'APK release dans le lanceur. -->
+    <string name="app_name">Obole dev</string>
+</resources>

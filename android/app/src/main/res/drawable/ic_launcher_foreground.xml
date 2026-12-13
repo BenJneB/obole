@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Icône Obole : une pièce dorée marquée d'un « O » (comme le favicon de la v1). Tout tient dans la zone sûre de 66 dp. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Pièce -->
+    <path android:fillColor="#FFC9A227" android:pathData="M54,54m-31,0a31,31 0,1 1,62 0a31,31 0,1 1,-62 0Z" />
+    <!-- Grènetis -->
+    <path android:fillColor="#00000000" android:strokeColor="#FF967314" android:strokeWidth="2"
+        android:pathData="M54,54m-26,0a26,26 0,1 1,52 0a26,26 0,1 1,-52 0Z" />
+    <!-- « O » -->
+    <path android:fillColor="#00000000" android:strokeColor="#FFF0D26E" android:strokeWidth="5.5"
+        android:pathData="M44,54a10,14 0,1 1,20 0a10,14 0,1 1,-20 0Z" />
+</vector>

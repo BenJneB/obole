@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Exceptions à Android Lint (strict : voir lint {} dans build.gradle.kts). -->
+<lint>
+    <!-- Lint juge ce dossier inutile (minSdk 26), mais AAPT ne trouve plus l'icône adaptative sans lui. -->
+    <issue id="ObsoleteSdkInt">
+        <ignore path="src/main/res/mipmap-anydpi-v26" />
+    </issue>
+</lint>

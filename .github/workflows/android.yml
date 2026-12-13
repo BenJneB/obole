@@ -1,0 +1,192 @@
+# Appli Android Obole (v2) : tests unitaires et Android Lint (jobs séparés, en parallèle), puis APK signé et
+# GitHub Release téléchargeable depuis le téléphone. L'APK n'est construit que si les deux contrôles passent.
+name: Obole Android
+
+# Pull requests : contrôles + APK en artefact. Fusion sur main : Release « dernière version ».
+# Lancement manuel (Actions › Run workflow) : relance les contrôles et l'APK sur la branche choisie ; Release seulement
+# si « Publier une Release » est coché (« pré-version » hors de main).
+# Relancer un passage qui a échoué : bouton « Re-run failed jobs » sur la page du passage (ou gh run rerun ID --failed).
+on:
+  pull_request:
+    paths:
+      - "android/**"
+      - ".github/workflows/android.yml"
+  push:
+    branches: [main]
+    paths:
+      - "android/**"
+      - ".github/workflows/android.yml"
+  workflow_dispatch:
+    inputs:
+      release:
+        description: Publier une Release (pré-version hors de main)
+        type: boolean
+        default: false
+
+permissions:
+  contents: write # créer la Release
+
+# Une PR mise à jour annule son passage précédent ; une Release en cours n'est jamais interrompue.
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # Tests JUnit. En CI, un avertissement du compilateur Kotlin est une erreur (app/build.gradle.kts).
+  tests:
+    name: Tests unitaires
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          # Cache écrit aussi par les PR (par défaut : branche principale seulement, rarement construite ici) :
+          # pushs suivants et relances retrouvent Gradle et les plugins au lieu de tout retélécharger.
+          cache-read-only: false
+
+      - name: Tests unitaires
+        run: ./gradlew testDebugUnitTest --stacktrace
+
+      # Rapport HTML (quel test, quelle assertion) : à télécharger dans le résumé du passage s'il a échoué.
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: rapport-tests
+          path: android/app/build/reports/tests/
+
+  # Android Lint en mode strict : le moindre avertissement fait échouer (lint {} dans app/build.gradle.kts).
+  lint:
+    name: Android Lint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          # Cache écrit aussi par les PR (par défaut : branche principale seulement, rarement construite ici) :
+          # pushs suivants et relances retrouvent Gradle et les plugins au lieu de tout retélécharger.
+          cache-read-only: false
+
+      - name: Android Lint
+        run: ./gradlew lintDebug --stacktrace
+
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: rapport-lint
+          path: android/app/build/reports/lint-results-debug.html
+
+  apk:
+    name: APK et Release
+    needs: [tests, lint]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: android
+    env:
+      VERSION_CODE: ${{ github.run_number }} # même calcul que versionCode / versionName dans app/build.gradle.kts
+      VERSION_NAME: 2.0.${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # historique et tags : changements depuis la Release précédente
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          # Cache écrit aussi par les PR (par défaut : branche principale seulement, rarement construite ici) :
+          # pushs suivants et relances retrouvent Gradle et les plugins au lieu de tout retélécharger.
+          cache-read-only: false
+
+      # Clé de signature stable (secrets du dépôt, voir android/README.md). Sans elle, pas de Release :
+      # un APK signé avec une clé de debug ne pourrait pas être mis à jour par les suivants.
+      - name: Clé de signature
+        id: cle
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          # Les quatre secrets ou rien : sinon Gradle signe avec la clé de debug et il ne faut pas publier de Release.
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            echo "ANDROID_KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+            echo "presente=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Secrets de signature absents ou incomplets : APK signé avec une clé de debug, pas de Release (voir android/README.md)."
+          fi
+
+      - name: APK release
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          ./gradlew assembleRelease --stacktrace
+          cp app/build/outputs/apk/release/app-release.apk "obole-$VERSION_NAME.apk"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: apk
+          path: android/obole-*.apk
+
+      # Release sur une fusion dans main (« dernière version ») ou en lancement manuel avec « Publier une Release »
+      # coché (« pré-version » hors de main), jamais sur une PR.
+      - name: GitHub Release
+        if: (github.event_name == 'push' || inputs.release) && steps.cle.outputs.presente == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$GITHUB_REF_NAME" = "main" ]; then
+            type="--latest"
+          else
+            type="--prerelease --latest=false"
+          fi
+          # Changements : titres des commits depuis la dernière Release publiée (hors pré-versions).
+          precedente=$(gh release list --exclude-drafts --exclude-pre-releases --limit 1 --json tagName --jq '.[0].tagName // ""')
+          if [ -n "$precedente" ] && git rev-parse -q --verify "refs/tags/$precedente" > /dev/null; then
+            plage="$precedente..$GITHUB_SHA"
+          else
+            plage="-20 $GITHUB_SHA" # première Release : 20 derniers commits
+          fi
+          changements=$(git log --no-merges --format='- %s' $plage -- . ../.github/workflows/android.yml)
+          [ -n "$changements" ] || changements="- (aucun commit dans android/)"
+          {
+            echo "versionCode: $VERSION_CODE"
+            echo
+            echo "APK construit depuis \`$GITHUB_REF_NAME\` ($GITHUB_SHA). Installer : voir android/README.md."
+            echo
+            echo "## Changements"
+            echo
+            echo "$changements"
+          } > "$RUNNER_TEMP/notes.md"
+          gh release create "android-v$VERSION_NAME" "obole-$VERSION_NAME.apk" \
+            --target "$GITHUB_SHA" \
+            --title "Obole $VERSION_NAME" \
+            --notes-file "$RUNNER_TEMP/notes.md" \
+            $type

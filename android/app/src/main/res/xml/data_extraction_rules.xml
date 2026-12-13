@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sauvegarde Android 12+ : tout, sauf la clé Numista (DataStore « secrets », phase A5). Photos exclues du cloud
+     (limite de 25 Mo ; elles sont dans la sauvegarde ZIP, phase A6) mais gardées lors d'un transfert de téléphone.
+     Jusqu'à Android 11 : backup_rules.xml. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="file" path="datastore/secrets.preferences_pb" />
+        <exclude domain="file" path="photos/" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="file" path="datastore/secrets.preferences_pb" />
+    </device-transfer>
+</data-extraction-rules>

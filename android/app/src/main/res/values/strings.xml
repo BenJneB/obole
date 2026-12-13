@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Obole</string>
+    <string name="tab_euro">Euro</string>
+    <string name="tab_commemo">Commémo</string>
+    <string name="tab_coins">Pièces</string>
+    <string name="tab_banknotes">Billets</string>
+    <string name="tab_settings">Réglages</string>
+    <string name="title_euro">Euro courant</string>
+    <string name="title_commemo">2 € commémoratives</string>
+    <string name="title_coins">Autres pièces</string>
+    <string name="title_banknotes">Billets</string>
+    <string name="title_settings">Réglages</string>
+    <string name="placeholder_euro">Le catalogue euro arrive en phase A1, ma collection Eurik en A2.</string>
+    <string name="placeholder_commemo">Les 2 € commémoratives arrivent en phase A1 (catalogue) et A2 (import Eurik).</string>
+    <string name="placeholder_coins">Les autres pièces arrivent en phase A5.</string>
+    <string name="placeholder_banknotes">Les billets arrivent en phase A5.</string>
+    <string name="placeholder_settings">Import, export et sauvegarde arrivent en phases A2 et A6.</string>
+    <string name="version">Version %1$s</string>
+</resources>

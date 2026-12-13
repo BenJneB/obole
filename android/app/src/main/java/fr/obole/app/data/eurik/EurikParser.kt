@@ -1,5 +1,6 @@
 package fr.obole.app.data.eurik
 
+import fr.obole.app.data.EURO_DENOMINATIONS
 import java.text.Normalizer
 
 /** « Saint-Marin », « SAINT MARIN » -> « saint marin » : minuscules, sans accents ni tirets (comme euro.py). */
@@ -113,9 +114,8 @@ class EurikParser(private val countryCode: (String) -> String?) {
 
     companion object {
         /** En-têtes des colonnes de valeurs de RegCoins, avec leur valeur en centimes. */
-        val DENOMINATIONS = listOf(
-            200 to "2 euro", 100 to "1 euro", 50 to "50 cent", 20 to "20 cent",
-            10 to "10 cent", 5 to "5 cent", 2 to "2 cent", 1 to "1 cent",
+        val DENOMINATIONS = EURO_DENOMINATIONS.zip(
+            listOf("2 euro", "1 euro", "50 cent", "20 cent", "10 cent", "5 cent", "2 cent", "1 cent"),
         )
         val REGULAR_COLUMNS = listOf("Pays", "Années", "Série") + DENOMINATIONS.map { it.second }
         val COMMEMORATIVE_COLUMNS = listOf("Année", "Pays", "Série", "Titre", "Quantité")

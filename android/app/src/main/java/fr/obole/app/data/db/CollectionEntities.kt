@@ -28,6 +28,25 @@ data class ItemEntity(
     val updatedAt: Long,
 )
 
+/** États de conservation usuels, du meilleur au moins bon. */
+enum class Condition { FDC, SUP, TTB, TB, B }
+
+/**
+ * État et notes d'une pièce du catalogue, quelle que soit la lettre d'atelier (panneau d'une case). À part des
+ * objets : `items` ne contient que des exemplaires réels, jamais de ligne à 0 pour porter une note.
+ */
+@Entity(
+    tableName = "coin_notes",
+    foreignKeys = [ForeignKey(entity = CoinEntity::class, parentColumns = ["id"], childColumns = ["coinId"])],
+)
+data class CoinNoteEntity(
+    @PrimaryKey val coinId: Long,
+    /** Condition.name, null si non renseigné. */
+    val condition: String? = null,
+    val notes: String? = null,
+    val updatedAt: Long,
+)
+
 /**
  * Dernière quantité importée d'Eurik pour une ligne (« C:<pièce> » ou « R:<série>:<centimes> »). Un réimport
  * n'ajoute que la hausse depuis : réimporter le même fichier ne change rien, une baisse ne retire rien.

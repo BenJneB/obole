@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import fr.obole.app.data.catalog.CatalogLoader
+import fr.obole.app.data.collection.CollectionRepository
 import fr.obole.app.data.db.OboleDatabase
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertTrue
@@ -44,7 +45,7 @@ class RealEurikFilesTest {
         val db = Room.inMemoryDatabaseBuilder(context, OboleDatabase::class.java).allowMainThreadQueries().build()
         try {
             CatalogLoader(db) { context.assets.open(CatalogLoader.ASSET).reader() }.load()
-            val importer = EurikImporter(db)
+            val importer = EurikImporter(db, CollectionRepository(db))
             val parser = importer.parser()
             val plan = importer.plan(files.map { parser.parse(it.name, it.readBytes()) })
             val report = buildString {

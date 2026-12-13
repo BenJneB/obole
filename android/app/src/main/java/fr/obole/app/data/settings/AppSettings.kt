@@ -1,0 +1,27 @@
+package fr.obole.app.data.settings
+
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.preferencesDataStore
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+
+val Context.settingsDataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
+
+/** Réglages de l'appli (DataStore, inclus dans la sauvegarde Android). */
+class AppSettings(private val store: DataStore<Preferences>) {
+    /** Variétés (erreurs, colorées...) comptées dans les % de complétion ; non par défaut (décision du 2026-12-13). */
+    val includeVariants: Flow<Boolean> = store.data.map { it[INCLUDE_VARIANTS] ?: false }.distinctUntilChanged()
+
+    suspend fun setIncludeVariants(value: Boolean) {
+        store.edit { it[INCLUDE_VARIANTS] = value }
+    }
+
+    private companion object {
+        val INCLUDE_VARIANTS = booleanPreferencesKey("include_variants")
+    }
+}

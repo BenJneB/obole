@@ -35,6 +35,15 @@ interface CatalogDao {
     @Query("SELECT * FROM euro_series WHERE retired = 0")
     suspend fun activeSeries(): List<SeriesEntity>
 
+    @Query("SELECT * FROM euro_series WHERE country = :country AND retired = 0 ORDER BY variant, yearFrom")
+    fun countrySeries(country: String): Flow<List<SeriesEntity>>
+
+    @Query("SELECT * FROM euro_countries WHERE code = :code")
+    suspend fun country(code: String): CountryEntity?
+
+    @Query("SELECT * FROM euro_coins WHERE id = :id")
+    suspend fun coinById(id: Long): CoinEntity?
+
     /*
      * Retrait : tout marquer « retiré » avant la fusion, qui remet retired = 0 sur ce que contient le catalogue.
      * (Pas de `NOT IN (:keys)` : ~5 000 clés dépassent la limite de 999 variables SQLite d'Android < 11.)

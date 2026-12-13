@@ -1,9 +1,10 @@
 package fr.obole.app.data.eurik
 
 import androidx.room.withTransaction
+import fr.obole.app.data.centsLabel
+import fr.obole.app.data.collection.CollectionRepository
 import fr.obole.app.data.db.CountryEntity
 import fr.obole.app.data.db.EurikImportEntity
-import fr.obole.app.data.db.ItemEntity
 import fr.obole.app.data.db.OboleDatabase
 
 /** Où va une ligne Eurik : une commémorative du catalogue, ou les exemplaires « à placer » d'une série × valeur. */
@@ -43,7 +44,11 @@ data class ImportResult(val lines: Int, val pieces: Int)
  * pièces de même titre. Courantes : quantité par série × valeur, en exemplaires « à placer » (sans année).
  * Réimporter n'ajoute que les hausses ; rien n'est supprimé ni diminué.
  */
-class EurikImporter(private val db: OboleDatabase, private val now: () -> Long = System::currentTimeMillis) {
+class EurikImporter(
+    private val db: OboleDatabase,
+    private val collection: CollectionRepository,
+    private val now: () -> Long = System::currentTimeMillis,
+) {
 
     /** Parseur dont les noms de pays viennent du catalogue (nom, code ISO, alias). */
     suspend fun parser(): EurikParser {
@@ -131,7 +136,10 @@ class EurikImporter(private val db: OboleDatabase, private val now: () -> Long =
             val before = stored[change.key] ?: 0
             val delta = change.wanted - before
             if (delta <= 0) continue
-            addPieces(change.target, delta, time)
+            when (val target = change.target) {
+                is ImportTarget.Coin -> collection.addInTransaction(target.coinId, null, delta)
+                is ImportTarget.ToPlace -> collection.addToPlaceInTransaction(target.seriesKey, target.cents, delta)
+            }
             records += EurikImportEntity(change.key, change.wanted, time)
             lines++
             pieces += delta
@@ -140,27 +148,5 @@ class EurikImporter(private val db: OboleDatabase, private val now: () -> Long =
         ImportResult(lines, pieces)
     }
 
-    private suspend fun addPieces(target: ImportTarget, count: Int, time: Long) {
-        val dao = db.collectionDao()
-        val existing = when (target) {
-            is ImportTarget.Coin -> dao.coinItemWithoutMint(target.coinId)
-            is ImportTarget.ToPlace -> dao.toPlaceItem(target.seriesKey, target.cents)
-        }
-        if (existing != null) {
-            dao.update(existing.copy(quantity = existing.quantity + count, updatedAt = time))
-            return
-        }
-        dao.insert(
-            when (target) {
-                is ImportTarget.Coin -> ItemEntity(quantity = count, euroCoinId = target.coinId, createdAt = time, updatedAt = time)
-                is ImportTarget.ToPlace -> ItemEntity(
-                    quantity = count, euroSeriesKey = target.seriesKey, cents = target.cents, createdAt = time, updatedAt = time,
-                )
-            },
-        )
-    }
 
-    companion object {
-        fun centsLabel(cents: Int) = if (cents >= 100) "${cents / 100} €" else "$cents c"
-    }
 }

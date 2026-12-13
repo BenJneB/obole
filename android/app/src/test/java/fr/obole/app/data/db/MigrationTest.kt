@@ -67,7 +67,21 @@ class MigrationTest {
         assertEquals(2002, db.catalogDao().coin("R:DE:2002:2002:200")!!.year)
         assertEquals("", db.catalogDao().countries().single().aliases)
         assertEquals(0, db.collectionDao().all().size)
-        assertEquals(0, db.collectionDao().toPlaceCount().first())
+    }
+
+    @Test
+    fun `version 2 - collection gardee, notes vides`() = runBlocking {
+        createDatabase(2) {
+            it.execSQL(
+                "INSERT INTO items (quantity, euroSeriesKey, cents, createdAt, updatedAt) VALUES (5, 'DE:2002', 200, 1, 1)",
+            )
+            it.execSQL("INSERT INTO eurik_import (key, quantity, importedAt) VALUES ('R:DE:2002:200', 5, 1)")
+        }
+        val db = Room.databaseBuilder(context, OboleDatabase::class.java, DB).build().also { room = it }
+        val item = db.collectionDao().all().single()
+        assertEquals(5, item.quantity)
+        assertEquals(null, db.collectionDao().coinNoteNow(1))
+        assertEquals(5, db.collectionDao().importedQuantities().single().quantity)
     }
 
     private companion object {

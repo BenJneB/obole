@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import fr.obole.app.data.catalog.CatalogLoader
+import fr.obole.app.data.collection.CollectionRepository
 import fr.obole.app.data.db.OboleDatabase
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -20,7 +21,7 @@ import org.robolectric.RobolectricTestRunner
 class EurikImporterTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val db = Room.inMemoryDatabaseBuilder(context, OboleDatabase::class.java).allowMainThreadQueries().build()
-    private val importer = EurikImporter(db) { 1_000L }
+    private val importer = EurikImporter(db, CollectionRepository(db) { 1_000L }) { 1_000L }
 
     private val catalog = """
         {"format":1,"version":"t1",
@@ -57,6 +58,8 @@ class EurikImporterTest {
     @After
     fun tearDown() = db.close()
 
+    private suspend fun toPlaceTotal() = db.collectionDao().all().filter { it.euroCoinId == null }.sumOf { it.quantity }
+
     private suspend fun files(): List<EurikFile> {
         val parser = importer.parser()
         return listOf("RegCoins_2026-12-13_10-00.xls", "CommCoins_2026-12-13_10-00.xls").map {
@@ -86,13 +89,13 @@ class EurikImporterTest {
         assertEquals(2, owned.owned)
         assertEquals(2, owned.ownedVariants)
         assertEquals(9, owned.pieces)
-        assertEquals(31, collection.toPlaceCount().first())
+        assertEquals(31, toPlaceTotal())
 
         val again = importer.plan(files())
         assertEquals(0, again.piecesToAdd)
         assertTrue(again.new.isEmpty())
         assertEquals(ImportResult(0, 0), importer.apply(again))
-        assertEquals(31, collection.toPlaceCount().first())
+        assertEquals(31, toPlaceTotal())
     }
 
     @Test

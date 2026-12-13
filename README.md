@@ -1,5 +1,10 @@
 # Obole
 
+> **v2 (en cours) : appli Android autonome, sans serveur.** Voir [`OBOLE-PLAN-V2.md`](OBOLE-PLAN-V2.md) et
+> [`android/README.md`](android/README.md). La reconnaissance par photo/IA est abandonnée pour le moment ; la suite
+> de ce document décrit la **v1** (serveur FastAPI + PWA), qui n'est plus déployée. Son code Python sert d'outils PC
+> pour la v2 (catalogue euro, import Eurik).
+
 *Application personnelle de collection de pièces et de billets, avec identification par photo.*
 
 Tu photographies une pièce ou un billet avec ton téléphone. Un **modèle d'IA local** (Ollama) lit les photos, puis l'application cherche les fiches correspondantes dans le **catalogue Numista**. Tu confirmes, et l'objet rejoint ta collection. Tout est gratuit et tourne chez toi : base SQLite et dossier de photos, exportables à tout moment.

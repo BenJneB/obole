@@ -2,6 +2,10 @@
 .env
 .env.*
 !.env.example
+# Clé de signature de l'appli Android (et sa version base64) : jamais dans le dépôt
+*.jks
+*.jks.b64
+*.keystore
 
 # --- Données personnelles (base SQLite, photos, sauvegardes) ---------------------
 data/

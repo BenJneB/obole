@@ -1,0 +1,15 @@
+.gradle/
+.kotlin/
+build/
+local.properties
+.idea/
+*.iml
+captures/
+# Clés de signature : jamais dans le dépôt.
+*.jks
+*.keystore
+*.jks.b64
+# Valeurs locales (signature) : jamais dans le dépôt.
+.env
+# Généré par updateDaemonJvm (JDK local) : la CI garde son JDK 21.
+gradle/gradle-daemon-jvm.properties

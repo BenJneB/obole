@@ -13,10 +13,31 @@ from .numista import OBJECT_TYPE_COINS, NumistaClient, type_url
 
 MAX_SEARCHES = 3
 TOP_N = 5
+# Résultats demandés par recherche (même coût : 1 requête) : Numista ne trie pas par valeur
+# exacte (« 2 Euro » ramène d'abord les « 2 Euro Cents ») ; on retrie localement avant de garder
+# les TOP_N premiers. Constat : la 2 euro « Pink ribbon » 2017 était 10e sur 29.
+SEARCH_COUNT = 50
+# Mot qui suit la valeur dans un titre et en fait une subdivision (« 2 Euro Cents ») : pas la même
+SUBUNITS = {"cent", "centime", "centimo", "centesimo", "penny", "pence", "pfennig", "kopek", "kopeck"}
 ISSUER_MIN_SCORE = 90
+# Correspondance floue : le nom lu et le nom Numista doivent avoir des longueurs comparables.
+# Sans ce garde-fou, un mot court contenu dans un nom long passe à 90 (WRatio compare aussi des
+# morceaux) : « Marianne » -> Îles Mariannes du Nord (pièces américaines), « RF » -> Norfolk.
+ISSUER_MIN_LENGTH_RATIO = 0.6
+
+# Réponses du modèle qui veulent dire « pays inconnu » : pas de filtre émetteur
+UNKNOWN_COUNTRIES = {
+    "none", "null", "n/a", "na", "unknown", "unknown country", "not visible", "illegible",
+    "inconnu", "indéterminé", "indetermine", "?",
+}
 
 # Noms fréquents chez les modèles qui ne ressemblent pas au nom Numista.
 COUNTRY_ALIASES = {
+    "rf": "France",
+    "république française": "France",
+    "republique francaise": "France",
+    "french republic": "France",
+    "republic of france": "France",
     "usa": "United States",
     "united states of america": "United States",
     "us": "United States",
@@ -50,19 +71,21 @@ class IssuerIndex:
 
     def match(self, country: str | None) -> tuple[str | None, str | None, float]:
         """Renvoie (code, nom retenu, score 0-100) ou (None, None, 0) si rien d'assez proche."""
-        if not country:
+        if not country or country.strip().lower() in UNKNOWN_COUNTRIES:
             return None, None, 0.0
-        query = COUNTRY_ALIASES.get(country.strip().lower(), country)
+        query = COUNTRY_ALIASES.get(country.strip().lower(), country.strip())
         if query in self._names:
             return self._names[query], query, 100.0
-        best = process.extractOne(
+        processed = utils.default_process(query)
+        for name, score, _ in process.extract(
             query, self._names.keys(), scorer=fuzz.WRatio, processor=utils.default_process,
-            score_cutoff=ISSUER_MIN_SCORE,
-        )
-        if best is None:
-            return None, None, 0.0
-        name, score, _ = best
-        return self._names[name], name, float(score)
+            score_cutoff=ISSUER_MIN_SCORE, limit=10,
+        ):
+            other = utils.default_process(name)
+            shorter, longer = sorted((len(processed), len(other)))
+            if longer and shorter / longer >= ISSUER_MIN_LENGTH_RATIO:
+                return self._names[name], name, float(score)
+        return None, None, 0.0
 
 
 async def load_issuer_index(client: NumistaClient) -> IssuerIndex:
@@ -173,6 +196,37 @@ def build_queries(extraction: dict, issuer_code: str | None, object_type: int | 
     return unique[:MAX_SEARCHES]
 
 
+def _words(text: str) -> list[str]:
+    """Mots en minuscules, au singulier approximatif (« Euros » -> « euro »)."""
+    words = re.findall(r"[^\W_]+|½|¼", text.lower())
+    return [w[:-1] if len(w) > 3 and w.endswith("s") else w for w in words]
+
+
+def _same_denomination(title: str, denomination: str) -> bool:
+    """Le titre Numista commence par cette valeur faciale, et pas par une subdivision."""
+    wanted = _words(denomination)
+    head = _words(re.split(r" \(| - ", title, maxsplit=1)[0])
+    if not wanted or head[: len(wanted)] != wanted:
+        return False
+    return len(head) == len(wanted) or head[len(wanted)] not in SUBUNITS
+
+
+def rank_types(types: list[dict], extraction: dict) -> list[dict]:
+    """Retrie les résultats Numista (tri stable : l'ordre de Numista départage) :
+    1. valeur faciale identique à celle lue ;
+    2. pour une commémorative datée, fiches émises cette seule année d'abord."""
+    denomination = (extraction.get("denomination_text") or "").strip()
+    year = extraction.get("year") if extraction.get("year_visible") else None
+    commemorative = bool(extraction.get("is_commemorative_guess")) and isinstance(year, int)
+
+    def key(t: dict) -> tuple[int, int]:
+        same_value = bool(denomination) and _same_denomination(t.get("title") or "", denomination)
+        single_year = commemorative and t.get("min_year") == year and t.get("max_year") == year
+        return (0 if same_value else 1, 0 if single_year else 1)
+
+    return sorted(types, key=key)
+
+
 async def find_candidates(
     client: NumistaClient, index: IssuerIndex, extraction: dict, type_ids: dict[str, int]
 ) -> MatchResult:
@@ -180,9 +234,10 @@ async def find_candidates(
     result = MatchResult(issuer_code=code, issuer_name=name, issuer_score=score)
     object_type = type_ids.get(extraction.get("object_type") or "")
     for params in build_queries(extraction, code, object_type):
-        data = await client.search_types(count=TOP_N, **params)
+        data = await client.search_types(count=SEARCH_COUNT, **params)
         result.queries.append({**params, "results": data.get("count", 0)})
         if data.get("types"):
-            result.candidates = [Candidate.from_type(t) for t in data["types"][:TOP_N]]
+            ranked = rank_types(data["types"], extraction)
+            result.candidates = [Candidate.from_type(t) for t in ranked[:TOP_N]]
             break
     return result

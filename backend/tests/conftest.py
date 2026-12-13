@@ -120,6 +120,13 @@ class FakeNumista:
                 self.collection.append(entry)
                 return httpx.Response(201, json=entry)
             return httpx.Response(200, json={"item_count": len(self.collection), "items": self.collection})
+        if path.startswith("/types/") and path.endswith("/issues"):
+            # Millésimes : l'API renvoie une LISTE JSON (pas un objet)
+            type_id = int(path.split("/")[2])
+            return httpx.Response(200, json=[
+                {"id": type_id * 10 + i, "year": 2002, "gregorian_year": 2002, "mint_letter": m}
+                for i, m in enumerate("AD")
+            ])
         if path.startswith("/types/"):
             type_id = int(path.split("/")[2])
             if type_id == 404:

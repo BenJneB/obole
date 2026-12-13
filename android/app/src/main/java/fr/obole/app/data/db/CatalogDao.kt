@@ -1,0 +1,86 @@
+package fr.obole.app.data.db
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.Query
+import androidx.room.Update
+import androidx.room.Upsert
+import kotlinx.coroutines.flow.Flow
+
+/** Résumé du catalogue pour un type de pièces (onglets Euro et Commémo, en attendant les grilles). */
+data class CatalogSummary(
+    val version: String?,
+    val coins: Int,
+    val countries: Int,
+    val withMints: Int,
+    val variants: Int,
+)
+
+data class CoinKeyId(val key: String, val id: Long)
+
+@Dao
+interface CatalogDao {
+    @Query("SELECT version FROM catalog_info WHERE id = 1")
+    suspend fun version(): String?
+
+    @Upsert
+    suspend fun upsertInfo(info: CatalogInfo)
+
+    @Upsert
+    suspend fun upsertCountries(countries: List<CountryEntity>)
+
+    /*
+     * Retrait : tout marquer « retiré » avant la fusion, qui remet retired = 0 sur ce que contient le catalogue.
+     * (Pas de `NOT IN (:keys)` : ~5 000 clés dépassent la limite de 999 variables SQLite d'Android < 11.)
+     */
+    @Query("UPDATE euro_series SET retired = 1")
+    suspend fun retireAllSeries()
+
+    @Upsert
+    suspend fun upsertSeries(series: List<SeriesEntity>)
+
+    @Query("UPDATE euro_coins SET retired = 1")
+    suspend fun retireAllCoins()
+
+    @Query("SELECT key, id FROM euro_coins")
+    suspend fun coinIds(): List<CoinKeyId>
+
+    // Insert et Update séparés plutôt qu'@Upsert : l'upsert tente un INSERT par ligne et rattrape une exception
+    // pour chaque pièce déjà connue (~4 700 à chaque nouvelle version du catalogue).
+    @Insert
+    suspend fun insertCoins(coins: List<CoinEntity>)
+
+    @Update
+    suspend fun updateCoins(coins: List<CoinEntity>)
+
+    /** Ateliers des pièces du catalogue courant ; ceux des pièces retirées sont gardés. */
+    @Query("DELETE FROM euro_mints WHERE coinId IN (SELECT id FROM euro_coins WHERE retired = 0)")
+    suspend fun deleteActiveMints()
+
+    @Insert
+    suspend fun insertMints(mints: List<MintEntity>)
+
+    @Query("SELECT COUNT(*) FROM euro_coins WHERE retired = 1")
+    suspend fun retiredCount(): Int
+
+    @Query(
+        """
+        SELECT (SELECT version FROM catalog_info WHERE id = 1) AS version,
+               COUNT(*) AS coins, COUNT(DISTINCT country) AS countries,
+               SUM(EXISTS(SELECT 1 FROM euro_mints m WHERE m.coinId = c.id)) AS withMints,
+               SUM(variant) AS variants
+        FROM euro_coins c WHERE kind = :kind AND retired = 0
+        """,
+    )
+    fun summary(kind: String): Flow<CatalogSummary>
+
+    // Lecture d'une pièce et de ses ateliers : tests ; écrans grille et détail (phases A3-A4)
+    @Query("SELECT * FROM euro_coins WHERE key = :key")
+    suspend fun coin(key: String): CoinEntity?
+
+    @Query("SELECT * FROM euro_mints WHERE coinId = :coinId ORDER BY mark")
+    suspend fun mints(coinId: Long): List<MintEntity>
+
+    @Query("SELECT * FROM euro_series WHERE key = :key")
+    suspend fun series(key: String): SeriesEntity?
+}

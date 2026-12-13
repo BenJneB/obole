@@ -8,7 +8,7 @@
 *.keystore
 
 # --- Données personnelles (base SQLite, photos, sauvegardes) ---------------------
-data/
+/data/
 *.sqlite
 *.sqlite3
 *.db

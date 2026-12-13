@@ -1,6 +1,9 @@
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.ksp)
+    alias(libs.plugins.room)
 }
 
 // Valeurs locales : variable d'environnement, sinon ligne `NOM=valeur` du fichier android/.env (ignoré par git,
@@ -88,6 +91,9 @@ android {
         compose = true
     }
 
+    // Tests Robolectric (vraie base SQLite sur la JVM, catalogue lu dans les assets) : ressources de l'appli requises.
+    testOptions.unitTests.isIncludeAndroidResources = true
+
     // Android Lint (./gradlew lintDebug, job « Lint » de la CI) : le moindre avertissement fait échouer.
     lint {
         warningsAsErrors = true
@@ -103,6 +109,11 @@ kotlin {
     }
 }
 
+// Schémas de la base versionnés dans le dépôt, pour écrire les migrations des phases suivantes.
+room {
+    schemaDirectory("$projectDir/schemas")
+}
+
 dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
@@ -110,5 +121,11 @@ dependencies {
     implementation(libs.compose.ui)
     implementation(libs.compose.material3)
     implementation(libs.lifecycle.runtime.compose)
+    implementation(libs.room.runtime)
+    implementation(libs.room.ktx)
+    ksp(libs.room.compiler)
+    implementation(libs.kotlinx.serialization.json)
     testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.core)
 }

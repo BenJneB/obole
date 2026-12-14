@@ -5,6 +5,8 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -21,7 +23,21 @@ class AppSettings(private val store: DataStore<Preferences>) {
         store.edit { it[INCLUDE_VARIANTS] = value }
     }
 
+    /** Requêtes Numista faites depuis le téléphone ce mois-ci ([month] = AAAA-MM), pour suivre le quota. */
+    fun numistaRequests(month: String): Flow<Int> =
+        store.data.map { if (it[NUMISTA_MONTH] == month) it[NUMISTA_REQUESTS] ?: 0 else 0 }.distinctUntilChanged()
+
+    suspend fun countNumistaRequest(month: String) {
+        store.edit {
+            val count = if (it[NUMISTA_MONTH] == month) it[NUMISTA_REQUESTS] ?: 0 else 0
+            it[NUMISTA_MONTH] = month
+            it[NUMISTA_REQUESTS] = count + 1
+        }
+    }
+
     private companion object {
         val INCLUDE_VARIANTS = booleanPreferencesKey("include_variants")
+        val NUMISTA_MONTH = stringPreferencesKey("numista_month")
+        val NUMISTA_REQUESTS = intPreferencesKey("numista_requests")
     }
 }

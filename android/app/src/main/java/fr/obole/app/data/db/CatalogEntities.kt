@@ -46,6 +46,32 @@ data class SeriesEntity(
     val retired: Boolean = false,
 )
 
+/**
+ * Type de pièce courante : une série × une valeur, toutes années confondues (« 2 € Allemagne, aigle »). C'est
+ * l'unité de l'onglet Euro (je collectionne par type) et la cible des exemplaires sans année.
+ * [key] = « <série>:<centimes> » (typeKey), stable d'une version du catalogue à l'autre ; dérivé des pièces du
+ * catalogue au chargement.
+ */
+@Entity(tableName = "euro_types", indices = [Index("country"), Index("seriesKey", "cents", unique = true)])
+data class EuroTypeEntity(
+    @PrimaryKey val key: String,
+    val country: String,
+    val seriesKey: String,
+    val cents: Int,
+    /** Une des pièces du type est une variété. */
+    val variant: Boolean,
+    /**
+     * Types Numista des pièces du type, triés, séparés par des virgules : un type Obole peut en couvrir plusieurs
+     * (changement de dessin en cours de série). Synchro Numista (A7).
+     */
+    val numistaTypeIds: String,
+    /** Plus aucune pièce du type au catalogue : gardé (exemplaires possédés), mais masqué. */
+    val retired: Boolean = false,
+)
+
+/** Clé d'un type de pièce courante (EuroTypeEntity.key). */
+fun typeKey(seriesKey: String, cents: Int): String = "$seriesKey:$cents"
+
 /** Une pièce : case de la grille (pays × série × année × valeur) ou 2 € commémorative. */
 @Entity(
     tableName = "euro_coins",

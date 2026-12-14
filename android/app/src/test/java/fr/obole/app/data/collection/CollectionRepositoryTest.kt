@@ -68,16 +68,16 @@ class CollectionRepositoryTest {
 
     @Test
     fun `placer un exemplaire a preciser`() = runBlocking {
-        dao.insert(ItemEntity(quantity = 2, euroSeriesKey = "DE:2002", cents = 200, createdAt = 0, updatedAt = 0))
+        dao.insert(ItemEntity(quantity = 2, euroTypeKey = "DE:2002:200", createdAt = 0, updatedAt = 0))
 
-        assertTrue(repo.place(coin2002, "DE:2002", 200, "J"))
-        assertTrue(repo.place(coin2003, "DE:2002", 200, null))
-        assertFalse(repo.place(coin2003, "DE:2002", 200, null)) // lot vide
+        assertTrue(repo.place(coin2002, "DE:2002:200", "J"))
+        assertTrue(repo.place(coin2003, "DE:2002:200", null))
+        assertFalse(repo.place(coin2003, "DE:2002:200", null)) // lot vide
 
         assertEquals(1, dao.coinItem(coin2002, "J")!!.quantity)
         assertEquals(1, dao.coinItem(coin2003, null)!!.quantity)
-        assertNull(dao.withoutYearItem("DE:2002", 200))
-        assertEquals(0, dao.withoutYearCount("DE:2002", 200).first())
+        assertNull(dao.withoutYearItem("DE:2002:200"))
+        assertEquals(0, dao.withoutYearCount("DE:2002:200").first())
     }
 
     @Test
@@ -89,9 +89,9 @@ class CollectionRepositoryTest {
         assertEquals(2, de(withVariants).existing)
         assertEquals(0, de(repo).owned)
 
-        repo.adjustWithoutYear("DE:2002", 200, 1) // import Eurik : sans année
+        repo.adjustWithoutYear("DE:2002:200", 1) // import Eurik : sans année
         assertEquals(1, de(repo).owned)
-        repo.adjustWithoutYear("DE:2002", 200, -1)
+        repo.adjustWithoutYear("DE:2002:200", -1)
         repo.adjust(coin2003, null, 1) // placé sur une année : même type
         assertEquals(1, de(repo).owned)
         assertEquals(1, de(withVariants).owned) // variété non possédée

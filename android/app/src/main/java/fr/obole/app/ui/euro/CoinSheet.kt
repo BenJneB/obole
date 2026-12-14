@@ -71,7 +71,7 @@ fun CoinSheet(coinId: Long, onDismiss: () -> Unit) {
     // Lot « à placer » de la série × valeur de la pièce (pièces courantes importées d'Eurik)
     val seriesKey = info?.coin?.seriesKey
     val cents = info?.coin?.cents ?: 0
-    val pool by remember(seriesKey, cents) { seriesKey?.let { dao.toPlaceFor(it, cents) } ?: flowOf(0) }
+    val pool by remember(seriesKey, cents) { seriesKey?.let { dao.withoutYearCount(it, cents) } ?: flowOf(0) }
         .collectAsStateWithLifecycle(initialValue = 0)
 
     ModalBottomSheet(onDismissRequest = onDismiss) {
@@ -151,7 +151,7 @@ fun CoinSheet(coinId: Long, onDismiss: () -> Unit) {
 }
 
 @Composable
-private fun QuantityRow(label: String, quantity: Int, onChange: (Int) -> Unit) {
+internal fun QuantityRow(label: String, quantity: Int, onChange: (Int) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
         Text(label, modifier = Modifier.weight(1f))
         FilledTonalButton(onClick = { onChange(-1) }, enabled = quantity > 0) { Text("−") }

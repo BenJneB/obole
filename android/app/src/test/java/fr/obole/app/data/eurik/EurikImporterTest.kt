@@ -58,7 +58,7 @@ class EurikImporterTest {
     @After
     fun tearDown() = db.close()
 
-    private suspend fun toPlaceTotal() = db.collectionDao().all().filter { it.euroCoinId == null }.sumOf { it.quantity }
+    private suspend fun withoutYearTotal() = db.collectionDao().all().filter { it.euroCoinId == null }.sumOf { it.quantity }
 
     private suspend fun files(): List<EurikFile> {
         val parser = importer.parser()
@@ -88,13 +88,13 @@ class EurikImporterTest {
         assertEquals(2, rows.count { !it.variant && it.quantity > 0 })
         assertEquals(2, rows.count { it.variant && it.quantity > 0 })
         assertEquals(9, rows.sumOf { it.quantity })
-        assertEquals(31, toPlaceTotal())
+        assertEquals(31, withoutYearTotal())
 
         val again = importer.plan(files())
         assertEquals(0, again.piecesToAdd)
         assertTrue(again.new.isEmpty())
         assertEquals(ImportResult(0, 0), importer.apply(again))
-        assertEquals(31, toPlaceTotal())
+        assertEquals(31, withoutYearTotal())
     }
 
     @Test

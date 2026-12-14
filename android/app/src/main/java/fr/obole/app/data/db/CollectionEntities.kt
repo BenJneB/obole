@@ -8,8 +8,8 @@ import androidx.room.PrimaryKey
 /**
  * Un objet de ma collection (phase A2 : pièces euro ; autres pièces et billets en A5).
  * Pièce euro du catalogue : `euroCoinId`, avec sa lettre d'atelier si je la connais.
- * Exemplaires « à préciser » (import RegCoins : quantité par série × valeur, sans année) : `euroSeriesKey` +
- * `cents`, sans `euroCoinId` ; je les place ensuite année par année (phase A3).
+ * Exemplaires sans année (import RegCoins : quantité par série × valeur) : `euroSeriesKey` + `cents`, sans
+ * `euroCoinId` ; ils suffisent pour posséder le type, et peuvent être placés sur une année.
  */
 @Entity(
     tableName = "items",

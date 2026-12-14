@@ -2,7 +2,9 @@
 # GitHub Release téléchargeable depuis le téléphone. L'APK n'est construit que si les deux contrôles passent.
 name: Obole Android
 
-# Pull requests : contrôles + APK en artefact. Fusion sur main : Release « dernière version ».
+# Pull requests : contrôles + APK en artefact. Fusion sur main : Release « dernière version ». Fusion sur dev :
+# contrôles + APK sans Release ; surtout, ce passage remplit le cache Gradle que les PR suivantes (basées sur dev)
+# restaurent, au lieu de tout retélécharger depuis Maven Central (qui répond « 429 Too Many Requests »).
 # Lancement manuel (Actions › Run workflow) : relance les contrôles et l'APK sur la branche choisie ; Release seulement
 # si « Publier une Release » est coché (« pré-version » hors de main).
 # Relancer un passage qui a échoué : bouton « Re-run failed jobs » sur la page du passage (ou gh run rerun ID --failed).
@@ -12,7 +14,7 @@ on:
       - "android/**"
       - ".github/workflows/android.yml"
   push:
-    branches: [main]
+    branches: [main, dev]
     paths:
       - "android/**"
       - ".github/workflows/android.yml"
@@ -55,9 +57,8 @@ jobs:
           cache-read-only: false
 
       - name: Tests unitaires
-        # Une 2e tentative qui revérifie les dépôts (--refresh-dependencies) : un échec de téléchargement passager,
-        # mémorisé par Gradle puis restauré depuis le cache, ne bloque plus le passage
-        run: ./gradlew testDebugUnitTest --stacktrace || ./gradlew testDebugUnitTest --stacktrace --refresh-dependencies
+        # 2e tentative après une minute : Maven Central limite les téléchargements (« 429 »), une pause suffit
+        run: ./gradlew testDebugUnitTest --stacktrace || (sleep 60 && ./gradlew testDebugUnitTest --stacktrace)
 
       # Rapport HTML (quel test, quelle assertion) : à télécharger dans le résumé du passage s'il a échoué.
       - uses: actions/upload-artifact@v7
@@ -89,9 +90,8 @@ jobs:
           cache-read-only: false
 
       - name: Android Lint
-        # Une 2e tentative qui revérifie les dépôts (--refresh-dependencies) : un échec de téléchargement passager,
-        # mémorisé par Gradle puis restauré depuis le cache, ne bloque plus le passage
-        run: ./gradlew lintDebug --stacktrace || ./gradlew lintDebug --stacktrace --refresh-dependencies
+        # 2e tentative après une minute : Maven Central limite les téléchargements (« 429 »), une pause suffit
+        run: ./gradlew lintDebug --stacktrace || (sleep 60 && ./gradlew lintDebug --stacktrace)
 
       - uses: actions/upload-artifact@v7
         if: failure()
@@ -151,7 +151,7 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          ./gradlew assembleRelease --stacktrace || ./gradlew assembleRelease --stacktrace --refresh-dependencies
+          ./gradlew assembleRelease --stacktrace || (sleep 60 && ./gradlew assembleRelease --stacktrace)
           cp app/build/outputs/apk/release/app-release.apk "obole-$VERSION_NAME.apk"
 
       - uses: actions/upload-artifact@v7
@@ -162,7 +162,7 @@ jobs:
       # Release sur une fusion dans main (« dernière version ») ou en lancement manuel avec « Publier une Release »
       # coché (« pré-version » hors de main), jamais sur une PR.
       - name: GitHub Release
-        if: (github.event_name == 'push' || inputs.release) && steps.cle.outputs.presente == 'true'
+        if: ((github.event_name == 'push' && github.ref_name == 'main') || inputs.release) && steps.cle.outputs.presente == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

@@ -10,7 +10,7 @@ import fr.obole.app.data.db.OboleDatabase
 /** Où va une ligne Eurik : une commémorative du catalogue, ou les exemplaires « à placer » d'une série × valeur. */
 sealed interface ImportTarget {
     data class Coin(val coinId: Long) : ImportTarget
-    data class ToPlace(val seriesKey: String, val cents: Int) : ImportTarget
+    data class WithoutYear(val seriesKey: String, val cents: Int) : ImportTarget
 }
 
 /** Une ligne reconnue : quantité déjà importée et quantité du fichier. */
@@ -118,7 +118,7 @@ class EurikImporter(
             for ((cents, quantity) in row.quantities) {
                 val key = "R:${match.key}:$cents"
                 changes += ImportChange(
-                    key, "$label ${centsLabel(cents)}", ImportTarget.ToPlace(match.key, cents), previous[key] ?: 0, quantity,
+                    key, "$label ${centsLabel(cents)}", ImportTarget.WithoutYear(match.key, cents), previous[key] ?: 0, quantity,
                 )
             }
         }
@@ -138,7 +138,7 @@ class EurikImporter(
             if (delta <= 0) continue
             when (val target = change.target) {
                 is ImportTarget.Coin -> collection.addInTransaction(target.coinId, null, delta)
-                is ImportTarget.ToPlace -> collection.addToPlaceInTransaction(target.seriesKey, target.cents, delta)
+                is ImportTarget.WithoutYear -> collection.addWithoutYearInTransaction(target.seriesKey, target.cents, delta)
             }
             records += EurikImportEntity(change.key, change.wanted, time)
             lines++

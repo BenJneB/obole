@@ -60,31 +60,19 @@
         <item quantity="many">Importé : %1$d de pièces (%2$d lignes).</item>
         <item quantity="other">Importé : %1$d pièces (%2$d lignes).</item>
     </plurals>
-    <plurals name="to_place">
-        <item quantity="one">Ma collection : %1$d pièce à placer dans les grilles</item>
-        <item quantity="many">Ma collection : %1$d de pièces à placer dans les grilles</item>
-        <item quantity="other">Ma collection : %1$d pièces à placer dans les grilles</item>
-    </plurals>
     <string name="version">Version %1$s</string>
     <string name="euro_total">Toutes les pièces courantes : %1$d / %2$d (%3$d %%)</string>
     <string name="sort_name">Nom</string>
     <string name="sort_percent">%</string>
-    <plurals name="to_place_short">
-        <item quantity="one">%1$d à placer</item>
-        <item quantity="many">%1$d de pièces à placer</item>
-        <item quantity="other">%1$d à placer</item>
-    </plurals>
     <string name="back">← Pays</string>
     <string name="missing_only">Manquantes</string>
-    <string name="series_unique">Série</string>
     <string name="variant">variété</string>
-    <string name="to_place_series">À placer : %1$s</string>
     <string name="sets_only_short">BU</string>
     <string name="sets_only">Coffrets uniquement</string>
     <string name="total_owned">Possédées : %1$d</string>
     <string name="no_mint_mark">Sans lettre</string>
     <string name="mint_mark">Atelier %1$s</string>
-    <string name="place_here">Placer ici un exemplaire à préciser (reste : %1$d) :</string>
+    <string name="place_here">Placer ici un exemplaire sans année (reste : %1$d) :</string>
     <string name="condition">État</string>
     <string name="notes">Notes</string>
     <string name="save_notes">Enregistrer les notes</string>
@@ -101,4 +89,9 @@
     <string name="common">commune</string>
     <string name="announced">annoncée</string>
     <string name="group_progress">%1$d/%2$d · %3$d %%</string>
+    <string name="back_types">← Types</string>
+    <string name="years_link">années ›</string>
+    <string name="without_year">Sans année</string>
+    <string name="by_year_count">Placées sur une année : %1$d</string>
+    <string name="see_years">Voir les années de cette série</string>
 </resources>

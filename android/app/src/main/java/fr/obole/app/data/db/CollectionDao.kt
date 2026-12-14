@@ -7,16 +7,6 @@ import androidx.room.Update
 import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 
-/** Avancement d'un pays (pièces courantes) : pièces possédées / existantes, et exemplaires à placer. */
-data class CountryProgress(
-    val code: String,
-    val name: String,
-    val sortOrder: Int,
-    val existing: Int,
-    val owned: Int,
-    val toPlace: Int,
-)
-
 /** Une case de la grille d'un pays : la pièce du catalogue et la quantité que j'en ai (toutes lettres). */
 data class GridCell(
     val coinId: Long,
@@ -28,7 +18,19 @@ data class GridCell(
 )
 
 /** Exemplaires « à placer » d'une série × valeur. */
-data class ToPlace(val seriesKey: String, val cents: Int, val quantity: Int)
+/** Un type de pièce courante (série × valeur) : exemplaires sans année (import Eurik) et placés sur une année. */
+data class RegularType(
+    val country: String,
+    val countryName: String,
+    val sortOrder: Int,
+    val seriesKey: String,
+    val cents: Int,
+    val variant: Boolean,
+    val withoutYear: Int,
+    val byYear: Int,
+) {
+    val quantity get() = withoutYear + byYear
+}
 
 /** Une commémorative du catalogue avec ma quantité (liste de l'onglet Commémo). */
 data class CommemorativeRow(
@@ -65,7 +67,7 @@ interface CollectionDao {
     suspend fun upsertImported(rows: List<EurikImportEntity>)
 
     @Query("SELECT * FROM items WHERE euroCoinId IS NULL AND euroSeriesKey = :seriesKey AND cents = :cents LIMIT 1")
-    suspend fun toPlaceItem(seriesKey: String, cents: Int): ItemEntity?
+    suspend fun withoutYearItem(seriesKey: String, cents: Int): ItemEntity?
 
     @Insert
     suspend fun insert(item: ItemEntity): Long
@@ -93,41 +95,33 @@ interface CollectionDao {
     @Query("SELECT * FROM items WHERE euroCoinId = :coinId ORDER BY mintMark")
     fun coinItems(coinId: Long): Flow<List<ItemEntity>>
 
-    /** Avancement par pays pour un type de pièces (règle : [COUNTED]). */
+    /**
+     * Tous les types de pièces courantes (série × valeur, toutes années confondues) du catalogue, avec mes
+     * exemplaires sans année et placés sur une année. Source unique de l'avancement (liste des pays) et des pages
+     * par type ; la règle de comptage est appliquée en Kotlin (RegularTypes).
+     */
     @Query(
         """
-        SELECT k.code, k.name, k.sortOrder,
-          (SELECT COUNT(*) FROM euro_coins c
-            WHERE c.country = k.code AND c.kind = :kind AND $COUNTED) AS existing,
-          (SELECT COUNT(*) FROM euro_coins c
-            WHERE c.country = k.code AND c.kind = :kind AND $COUNTED
-              AND EXISTS (SELECT 1 FROM items i WHERE i.euroCoinId = c.id AND i.quantity > 0)) AS owned,
-          (SELECT COALESCE(SUM(i.quantity), 0) FROM items i JOIN euro_series s ON s.key = i.euroSeriesKey
-            WHERE i.euroCoinId IS NULL AND s.country = k.code) AS toPlace
-        FROM euro_countries k ORDER BY k.sortOrder
+        SELECT c.country, k.name AS countryName, k.sortOrder, c.seriesKey, c.cents, MAX(c.variant) AS variant,
+          (SELECT COALESCE(SUM(w.quantity), 0) FROM items w
+            WHERE w.euroCoinId IS NULL AND w.euroSeriesKey = c.seriesKey AND w.cents = c.cents) AS withoutYear,
+          COALESCE(SUM(i.quantity), 0) AS byYear
+        FROM euro_coins c JOIN euro_countries k ON k.code = c.country LEFT JOIN items i ON i.euroCoinId = c.id
+        WHERE c.kind = '${CoinEntity.KIND_REGULAR}' AND c.retired = 0 AND c.seriesKey IS NOT NULL
+        GROUP BY c.seriesKey, c.cents ORDER BY k.sortOrder
         """,
     )
-    fun countryProgress(kind: String, variants: Boolean): Flow<List<CountryProgress>>
+    fun regularTypes(): Flow<List<RegularType>>
 
     @Query(
         """
         SELECT c.id AS coinId, c.seriesKey, c.year, c.cents, c.setsOnly, COALESCE(SUM(i.quantity), 0) AS quantity
         FROM euro_coins c LEFT JOIN items i ON i.euroCoinId = c.id
-        WHERE c.country = :country AND c.kind = 'regular' AND c.retired = 0 AND c.seriesKey IS NOT NULL
+        WHERE c.seriesKey = :seriesKey AND c.retired = 0
         GROUP BY c.id
         """,
     )
-    fun gridCells(country: String): Flow<List<GridCell>>
-
-    @Query(
-        """
-        SELECT i.euroSeriesKey AS seriesKey, i.cents, SUM(i.quantity) AS quantity
-        FROM items i JOIN euro_series s ON s.key = i.euroSeriesKey
-        WHERE i.euroCoinId IS NULL AND s.country = :country AND i.quantity > 0
-        GROUP BY i.euroSeriesKey, i.cents
-        """,
-    )
-    fun toPlace(country: String): Flow<List<ToPlace>>
+    fun gridCells(seriesKey: String): Flow<List<GridCell>>
 
     /**
      * Toutes les commémoratives, avec ma quantité (toutes lettres) ; vignette = côté national (avers). Une pièce
@@ -148,7 +142,7 @@ interface CollectionDao {
     @Query(
         "SELECT COALESCE(SUM(quantity), 0) FROM items WHERE euroCoinId IS NULL AND euroSeriesKey = :seriesKey AND cents = :cents",
     )
-    fun toPlaceFor(seriesKey: String, cents: Int): Flow<Int>
+    fun withoutYearCount(seriesKey: String, cents: Int): Flow<Int>
 
     @Query("SELECT * FROM coin_notes WHERE coinId = :coinId")
     fun coinNote(coinId: Long): Flow<CoinNoteEntity?>
@@ -162,11 +156,4 @@ interface CollectionDao {
     @Query("DELETE FROM coin_notes WHERE coinId = :coinId")
     suspend fun deleteCoinNote(coinId: Long)
 
-    companion object {
-        /**
-         * Une pièce compte dans l'avancement si elle est au catalogue (pas retirée), émise (pas seulement annoncée),
-         * et n'est pas une variété, sauf réglage `:variants`. Même règle en Kotlin : Completion.counts.
-         */
-        const val COUNTED = "c.retired = 0 AND c.announced = 0 AND (:variants OR c.variant = 0)"
-    }
 }

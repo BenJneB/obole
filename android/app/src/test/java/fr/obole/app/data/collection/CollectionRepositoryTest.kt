@@ -58,7 +58,7 @@ class CollectionRepositoryTest {
         repo.adjust(coin2002, "A", 1)
         repo.adjust(coin2002, "A", 1)
         repo.adjust(coin2002, null, 1)
-        assertEquals(3, dao.gridCells("DE").first().single { it.coinId == coin2002 }.quantity)
+        assertEquals(3, dao.gridCells("DE:2002").first().single { it.coinId == coin2002 }.quantity)
 
         repo.adjust(coin2002, null, -1)
         repo.adjust(coin2002, null, -1) // jamais en dessous de 0
@@ -76,24 +76,30 @@ class CollectionRepositoryTest {
 
         assertEquals(1, dao.coinItem(coin2002, "J")!!.quantity)
         assertEquals(1, dao.coinItem(coin2003, null)!!.quantity)
-        assertNull(dao.toPlaceItem("DE:2002", 200))
-        assertEquals(0, dao.toPlaceFor("DE:2002", 200).first())
+        assertNull(dao.withoutYearItem("DE:2002", 200))
+        assertEquals(0, dao.withoutYearCount("DE:2002", 200).first())
     }
 
     @Test
-    fun `avancement par pays, variantes comptees ou non`() = runBlocking {
-        dao.insert(ItemEntity(quantity = 3, euroSeriesKey = "DE:2002", cents = 200, createdAt = 0, updatedAt = 0))
-        repo.adjust(coin2002, "A", 1)
-        repo.adjust(db.catalogDao().coin("R:DE:2002:erreurs:2002:200")!!.id, null, 1)
+    fun `avancement par type, sans annee ou place, variantes comptees ou non`() = runBlocking {
+        val withVariants = CollectionRepository(db, includeVariants = kotlinx.coroutines.flow.flowOf(true))
+        suspend fun de(r: CollectionRepository) = r.regularTypes().first().byCountry().single { it.code == "DE" }
+        // Un type = série × valeur : 2002 et 2003 (2 €) ne font qu'un type ; la série d'erreurs en est un autre
+        assertEquals(1, de(repo).existing)
+        assertEquals(2, de(withVariants).existing)
+        assertEquals(0, de(repo).owned)
 
-        val normal = dao.countryProgress("regular", variants = false).first().single { it.code == "DE" }
-        assertEquals(2, normal.existing)
-        assertEquals(1, normal.owned)
-        assertEquals(3, normal.toPlace)
-        val all = dao.countryProgress("regular", variants = true).first().single { it.code == "DE" }
-        assertEquals(3, all.existing)
-        assertEquals(2, all.owned)
-        assertEquals(0, dao.countryProgress("regular", variants = false).first().single { it.code == "BE" }.existing)
+        repo.adjustWithoutYear("DE:2002", 200, 1) // import Eurik : sans année
+        assertEquals(1, de(repo).owned)
+        repo.adjustWithoutYear("DE:2002", 200, -1)
+        repo.adjust(coin2003, null, 1) // placé sur une année : même type
+        assertEquals(1, de(repo).owned)
+        assertEquals(1, de(withVariants).owned) // variété non possédée
+
+        val type = repo.regularTypes().first().rows.single { it.seriesKey == "DE:2002" }
+        assertEquals(0, type.withoutYear)
+        assertEquals(1, type.byYear)
+        assertTrue(repo.regularTypes().first().byCountry().none { it.code == "BE" }) // pas de pièce courante BE
     }
 
     @Test
@@ -109,13 +115,5 @@ class CollectionRepositoryTest {
         assertEquals("vue chez un ami", dao.coinNoteNow(coin2003)!!.notes) // l'autre champ est gardé
         repo.setNotes(coin2003, " ")
         assertNull(dao.coinNoteNow(coin2003))
-    }
-
-    @Test
-    fun `avancement par le depot selon le reglage des variantes`() = runBlocking {
-        repo.adjust(db.catalogDao().coin("R:DE:2002:erreurs:2002:200")!!.id, null, 1)
-        val withVariants = CollectionRepository(db, includeVariants = kotlinx.coroutines.flow.flowOf(true))
-        assertEquals(2, repo.countryProgress("regular").first().single { it.code == "DE" }.existing)
-        assertEquals(3, withVariants.countryProgress("regular").first().single { it.code == "DE" }.existing)
     }
 }

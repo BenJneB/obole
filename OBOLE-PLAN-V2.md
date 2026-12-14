@@ -233,3 +233,19 @@ photo         id, item_id, side, path, thumb_path
 - Vignettes : Coil + OkHttp, cache disque dédié (200 Mo max), relues sans réseau une fois téléchargées.
 - Fluidité mesurée sur le téléphone en build release : < 1 % d'images en retard au défilement (médiane 7 ms) sur
   les 749 lignes. Le build debug saccade (Compose non optimisé) : ne pas juger la fluidité dessus.
+
+## 8 sexies. Phase A4b : onglet Euro par type (2026-12-14)
+- Constat : l'export Eurik des pièces courantes ne donne ni années ni ateliers (une ligne par pays × série, un
+  nombre par valeur). Je collectionne par type ; une grille par année obligeait à placer 202 pièces à la main.
+- Écran principal d'un pays : une ligne par série, une case par valeur (2 € … 1 c), or si j'ai au moins un
+  exemplaire du type (sans année ou placé sur une année). Avancement = types possédés / types existants, même
+  règle que le reste (retirées, annoncées, variétés selon le réglage).
+- Panneau d'un type : exemplaires sans année (− / +), exemplaires placés sur une année, accès aux années.
+- La grille par année reste accessible par série (« années › ») pour préciser un millésime ou un atelier.
+- Plus tard : import d'une sauvegarde Eurik détaillée (années, ateliers) si j'en trouve une.
+- Une seule source pour les pièces courantes : une ligne par type (requête `regularTypes`), d'où sont tirés la
+  liste des pays et la page d'un pays ; même règle d'avancement que les commémoratives (`Completion.kt`).
+- À faire avant A5/A7 : donner au type une identité dans le catalogue (table `euro_types`, id stable, ids Numista),
+  et y rattacher les exemplaires sans année au lieu de `euroSeriesKey` + `cents`. Nécessaire pour la synchro
+  Numista (un type Obole peut correspondre à plusieurs types Numista) et pour les stats par type.
+

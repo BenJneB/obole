@@ -11,24 +11,7 @@
     <string name="title_coins">Autres pièces</string>
     <string name="title_banknotes">Billets</string>
     <string name="title_settings">Réglages</string>
-    <string name="placeholder_commemo">Liste des commémoratives en phase A4.</string>
     <string name="catalog_loading">Chargement du catalogue…</string>
-    <plurals name="catalog_commemorative">
-        <item quantity="one">%1$d commémorative</item>
-        <item quantity="many">%1$d de commémoratives</item>
-        <item quantity="other">%1$d commémoratives</item>
-    </plurals>
-    <plurals name="catalog_countries">
-        <item quantity="one">dans %1$d pays</item>
-        <item quantity="many">dans %1$d de pays</item>
-        <item quantity="other">dans %1$d pays</item>
-    </plurals>
-    <plurals name="catalog_variants">
-        <item quantity="one">dont %1$d variété</item>
-        <item quantity="many">dont %1$d de variétés</item>
-        <item quantity="other">dont %1$d variétés</item>
-    </plurals>
-    <string name="catalog_version">Catalogue %1$s</string>
     <string name="placeholder_coins">Les autres pièces arrivent en phase A5.</string>
     <string name="placeholder_banknotes">Les billets arrivent en phase A5.</string>
     <string name="placeholder_settings">Export et sauvegarde arrivent en phase A6.</string>
@@ -77,16 +60,6 @@
         <item quantity="many">Importé : %1$d de pièces (%2$d lignes).</item>
         <item quantity="other">Importé : %1$d pièces (%2$d lignes).</item>
     </plurals>
-    <plurals name="owned_commemoratives">
-        <item quantity="one">Ma collection : %1$d commémorative sur %2$d</item>
-        <item quantity="many">Ma collection : %1$d de commémoratives sur %2$d</item>
-        <item quantity="other">Ma collection : %1$d commémoratives sur %2$d</item>
-    </plurals>
-    <plurals name="owned_variants">
-        <item quantity="one">+ %1$d variété</item>
-        <item quantity="many">+ %1$d de variétés</item>
-        <item quantity="other">+ %1$d variétés</item>
-    </plurals>
     <plurals name="to_place">
         <item quantity="one">Ma collection : %1$d pièce à placer dans les grilles</item>
         <item quantity="many">Ma collection : %1$d de pièces à placer dans les grilles</item>
@@ -117,4 +90,15 @@
     <string name="save_notes">Enregistrer les notes</string>
     <string name="include_variants">Compter les variétés dans la complétion</string>
     <string name="include_variants_help">Erreurs, pièces colorées, poinçons… Désactivé : seules les pièces normales comptent dans les %.</string>
+    <string name="commemo_total">Commémoratives : %1$d / %2$d (%3$d %%)</string>
+    <string name="by_year">Par année</string>
+    <string name="by_country">Par pays</string>
+    <string name="all_countries">Tous les pays</string>
+    <string name="all_years">Toutes les années</string>
+    <string name="common_only">Émissions communes</string>
+    <string name="show_variants">Variétés</string>
+    <string name="show_announced">Annoncées</string>
+    <string name="common">commune</string>
+    <string name="announced">annoncée</string>
+    <string name="group_progress">%1$d/%2$d · %3$d %%</string>
 </resources>

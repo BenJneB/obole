@@ -7,7 +7,7 @@ import androidx.room.Update
 import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 
-/** Résumé du catalogue pour un type de pièces (onglets Euro et Commémo, en attendant les grilles). */
+/** Contenu du catalogue chargé pour un type de pièces (vérification du chargement, tests du catalogue). */
 data class CatalogSummary(
     val version: String?,
     val coins: Int,

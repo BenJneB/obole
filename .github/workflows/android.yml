@@ -55,7 +55,9 @@ jobs:
           cache-read-only: false
 
       - name: Tests unitaires
-        run: ./gradlew testDebugUnitTest --stacktrace
+        # Une 2e tentative qui revérifie les dépôts (--refresh-dependencies) : un échec de téléchargement passager,
+        # mémorisé par Gradle puis restauré depuis le cache, ne bloque plus le passage
+        run: ./gradlew testDebugUnitTest --stacktrace || ./gradlew testDebugUnitTest --stacktrace --refresh-dependencies
 
       # Rapport HTML (quel test, quelle assertion) : à télécharger dans le résumé du passage s'il a échoué.
       - uses: actions/upload-artifact@v7
@@ -87,7 +89,9 @@ jobs:
           cache-read-only: false
 
       - name: Android Lint
-        run: ./gradlew lintDebug --stacktrace
+        # Une 2e tentative qui revérifie les dépôts (--refresh-dependencies) : un échec de téléchargement passager,
+        # mémorisé par Gradle puis restauré depuis le cache, ne bloque plus le passage
+        run: ./gradlew lintDebug --stacktrace || ./gradlew lintDebug --stacktrace --refresh-dependencies
 
       - uses: actions/upload-artifact@v7
         if: failure()
@@ -147,7 +151,7 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          ./gradlew assembleRelease --stacktrace
+          ./gradlew assembleRelease --stacktrace || ./gradlew assembleRelease --stacktrace --refresh-dependencies
           cp app/build/outputs/apk/release/app-release.apk "obole-$VERSION_NAME.apk"
 
       - uses: actions/upload-artifact@v7

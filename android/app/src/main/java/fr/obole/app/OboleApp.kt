@@ -3,6 +3,14 @@ package fr.obole.app
 import android.app.Application
 import android.content.Context
 import android.util.Log
+import coil3.ImageLoader
+import coil3.PlatformContext
+import coil3.SingletonImageLoader
+import coil3.disk.DiskCache
+import coil3.network.okhttp.OkHttpNetworkFetcherFactory
+import okhttp3.OkHttpClient
+import okio.Path.Companion.toOkioPath
+import java.util.concurrent.TimeUnit
 import fr.obole.app.data.catalog.CatalogLoader
 import fr.obole.app.data.collection.CollectionRepository
 import fr.obole.app.data.settings.AppSettings
@@ -18,12 +26,25 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
 /** Application : porte le petit conteneur de dépendances et charge le catalogue au démarrage. */
-class OboleApp : Application() {
+class OboleApp : Application(), SingletonImageLoader.Factory {
     val container by lazy { AppContainer(this) }
 
     override fun onCreate() {
         super.onCreate()
         container.loadCatalog()
+    }
+
+    /**
+     * Vignettes Numista : gardées dans un cache disque dédié (hors sauvegarde Android), relues sans réseau une fois
+     * téléchargées. 750 commémos ≈ 10 Mo ; la limite laisse de la place aux pièces courantes et aux autres objets.
+     */
+    override fun newImageLoader(context: PlatformContext): ImageLoader = ImageLoader.Builder(context)
+        .components { add(OkHttpNetworkFetcherFactory(callFactory = { container.httpClient })) }
+        .diskCache { DiskCache.Builder().directory(cacheDir.resolve("thumbnails").toOkioPath()).maxSizeBytes(THUMBNAILS_CACHE).build() }
+        .build()
+
+    private companion object {
+        const val THUMBNAILS_CACHE = 200L * 1024 * 1024
     }
 }
 
@@ -35,6 +56,8 @@ class AppContainer(context: Context) {
             CoroutineExceptionHandler { _, e -> Log.w("OboleApp", "Tâche de fond échouée", e) },
     )
     val database = OboleDatabase.create(context)
+    /** Client HTTP partagé, construit au premier usage (hors du thread principal). */
+    val httpClient by lazy { OkHttpClient.Builder().callTimeout(30, TimeUnit.SECONDS).build() }
     val settings = AppSettings(context.settingsDataStore)
     val collection = CollectionRepository(database, settings.includeVariants)
     val eurikImporter = EurikImporter(database, collection)

@@ -7,6 +7,7 @@ import fr.obole.app.data.db.ItemEntity
 import fr.obole.app.data.db.OboleDatabase
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 
@@ -28,6 +29,9 @@ class CollectionRepository(
     @OptIn(ExperimentalCoroutinesApi::class)
     fun countryProgress(kind: String): Flow<List<CountryProgress>> =
         includeVariants.flatMapLatest { dao.countryProgress(kind, it) }
+
+    /** Toutes les commémoratives avec ma quantité, et le réglage des variétés pour leur avancement. */
+    fun commemoratives(): Flow<Commemoratives> = combine(dao.commemorativeRows(), includeVariants, ::Commemoratives)
 
     /** Ajoute (delta > 0) ou retire des exemplaires d'une pièce, pour une lettre ; jamais en dessous de 0. */
     suspend fun adjust(coinId: Long, mark: String?, delta: Int) = db.withTransaction { addInTransaction(coinId, mark, delta) }

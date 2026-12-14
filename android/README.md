@@ -3,8 +3,8 @@
 Collection de pièces euro, commémoratives, autres pièces et billets, **entièrement sur le téléphone** : pas de
 serveur, export complet à tout moment. Plan et phases : [`../OBOLE-PLAN-V2.md`](../OBOLE-PLAN-V2.md).
 
-> État : **phase A3** (catalogue euro, import Eurik, grilles Euro courant). L'onglet Commémo résume le catalogue et ma
-> collection ; sa liste arrive en A4.
+> État : **phase A4** (catalogue euro, import Eurik, grilles Euro courant, liste des commémoratives). Pièces et
+> Billets arrivent en A5.
 
 ## 1. Créer la clé de signature (une seule fois)
 
@@ -74,7 +74,9 @@ Organisation du code (`app/src/main/java/fr/obole/app/`) :
 - `data/collection/` : modifications de ma collection depuis les écrans (`CollectionRepository`) ;
 - `data/settings/` : réglages (DataStore) ;
 - `data/eurik/` : lecteur `.xls` (`XlsReader`), parseur des exports Eurik et import dans ma collection (`EurikImporter`) ;
-- `ui/` : écrans Compose (`AppRoot` : barre des 5 onglets ; `Tab` : liste des onglets ; `euro/` : pays, grille, panneau d'une case) ;
+- `ui/` : écrans Compose (`AppRoot` : barre des 5 onglets ; `Tab` : liste des onglets ; `euro/` : pays, grille, panneau d'une case ;
+  `commemo/` : liste des commémoratives, filtres, avancement par année ou par pays). Vignettes : Coil, cache disque
+  `cache/thumbnails` (200 Mo max, hors sauvegarde Android) ;
 - `ui/theme/` : thème sombre et or.
 
 Tests de l'import Eurik : fichiers synthétiques dans `app/src/test/resources/eurik/` (régénérés par

@@ -28,6 +28,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import fr.obole.app.R
+import fr.obole.app.ui.commemo.CommemoTab
 import fr.obole.app.ui.euro.EuroTab
 
 /**
@@ -55,16 +56,13 @@ fun AppRoot() {
         },
     ) { padding ->
         Column(
-            modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text(stringResource(tab.title), style = MaterialTheme.typography.headlineSmall)
+            Text(stringResource(tab.title), style = MaterialTheme.typography.titleLarge)
             when (tab) {
                 Tab.Euro -> EuroTab()
-                Tab.Commemo -> {
-                    CommemorativeSummaryView()
-                    Placeholder(R.string.placeholder_commemo)
-                }
+                Tab.Commemo -> CommemoTab()
                 Tab.Coins -> Placeholder(R.string.placeholder_coins)
                 Tab.Banknotes -> Placeholder(R.string.placeholder_banknotes)
                 Tab.Settings -> SettingsPlaceholder()

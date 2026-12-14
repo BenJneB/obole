@@ -220,3 +220,16 @@ photo         id, item_id, side, path, thumb_path
 - `backend/` reste comme **outils PC** : client Numista, cache, quota, parseur Eurik. Ils servent uniquement à construire le catalogue (A1). Le serveur FastAPI n'est plus déployé.
 - `frontend/` (PWA) est gelé. Le supprimer ou l'archiver est une décision à prendre plus tard, pas dans ce plan.
 - Le serveur Windows (tâche planifiée « Obole - serveur », Ollama) peut être arrêté et désinstallé quand je veux.
+
+## 8 quinquies. Résultat de la phase A4 (2026-12-13)
+- Onglet Commémo : liste groupée par année (défaut) ou par pays, en-têtes fixes avec l'avancement du groupe
+  (possédées / existantes, %), vignette (côté national, Numista), pays ou année, titre, badges variété / commune /
+  annoncée, pastille or avec la quantité.
+- Filtres : pays, année, manquantes, émissions communes, variétés (masquées par défaut), annoncées (affichées). Changer
+  de regroupement ou de filtre ramène la liste en haut.
+- Avancement : les annoncées ne comptent jamais, les variétés selon le réglage (même règle que les pièces courantes).
+  Avec mes données : 134 / 624 (21 %).
+- Même panneau qu'en A3 (quantité, état, notes), avec le titre de la pièce.
+- Vignettes : Coil + OkHttp, cache disque dédié (200 Mo max), relues sans réseau une fois téléchargées.
+- Fluidité mesurée sur le téléphone en build release : < 1 % d'images en retard au défilement (médiane 7 ms) sur
+  les 749 lignes. Le build debug saccade (Compose non optimisé) : ne pas juger la fluidité dessus.

@@ -84,11 +84,10 @@ class EurikImporterTest {
         assertEquals(2, plan.changes.single { it.key == "C:C:NL:2015:col:drapeau#2" }.wanted)
 
         assertEquals(ImportResult(lines = 20, pieces = 40), importer.apply(plan))
-        val collection = db.collectionDao()
-        val owned = collection.ownedCommemoratives().first()
-        assertEquals(2, owned.owned)
-        assertEquals(2, owned.ownedVariants)
-        assertEquals(9, owned.pieces)
+        val rows = db.collectionDao().commemorativeRows().first()
+        assertEquals(2, rows.count { !it.variant && it.quantity > 0 })
+        assertEquals(2, rows.count { it.variant && it.quantity > 0 })
+        assertEquals(9, rows.sumOf { it.quantity })
         assertEquals(31, toPlaceTotal())
 
         val again = importer.plan(files())
@@ -113,8 +112,7 @@ class EurikImporterTest {
         assertEquals(1, plan.increased.size)
         assertEquals(1, plan.decreased.size)
         assertEquals(ImportResult(lines = 1, pieces = 2), importer.apply(plan))
-        val owned = db.collectionDao().ownedCommemoratives().first()
-        assertEquals(11, owned.pieces) // 9 + 2 ; la baisse ne retire rien
+        assertEquals(11, db.collectionDao().commemorativeRows().first().sumOf { it.quantity }) // 9 + 2 ; la baisse ne retire rien
         assertEquals(1, db.collectionDao().all().count { it.euroCoinId != null && it.quantity == 7 })
     }
 }

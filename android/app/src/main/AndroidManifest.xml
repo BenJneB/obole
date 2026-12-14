@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- Vignettes des pièces (Numista), recherche et synchro Numista (A5, A7) -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <application
         android:name=".OboleApp"
         android:allowBackup="true"

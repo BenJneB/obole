@@ -100,7 +100,7 @@ private fun TypeSheet(country: String, name: String, series: SeriesEntity, type:
             Text("${flag(country)} $name · ${centsLabel(type.cents)}", style = MaterialTheme.typography.titleLarge)
             Text(seriesTitle(series), color = MaterialTheme.colorScheme.onSurfaceVariant)
             QuantityRow(stringResource(R.string.without_year), type.withoutYear) { delta ->
-                scope.launch { repo.adjustWithoutYear(series.key, type.cents, delta) }
+                scope.launch { repo.adjustWithoutYear(type.typeKey, delta) }
             }
             Text(stringResource(R.string.by_year_count, type.byYear))
             TextButton(onClick = onOpenYears) { Text(stringResource(R.string.see_years)) }

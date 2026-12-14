@@ -249,3 +249,25 @@ photo         id, item_id, side, path, thumb_path
   et y rattacher les exemplaires sans année au lieu de `euroSeriesKey` + `cents`. Nécessaire pour la synchro
   Numista (un type Obole peut correspondre à plusieurs types Numista) et pour les stats par type.
 
+
+## 8 septies. Résultat de la phase A5 (2026-12-14)
+- Prérequis d'A4b fait : table `euro_types` (clé « <série>:<centimes> », types Numista du type, retrait sans
+  suppression), rechargée avec le catalogue ; les exemplaires sans année y sont reliés (`items.euroTypeKey`).
+- Base v4 (migration manuelle 3 → 4, vérifiée sur le téléphone : 202 exemplaires sans année et 135 commémos
+  gardés) : `euro_types`, champs d'Obole v1 dans `items` (pays, valeur, monnaie, année, atelier, N#, état, achat,
+  valeur estimée, emplacement, notes, tags), table `photos` (avers / revers).
+- Onglets Pièces et Billets : liste avec recherche (sans accents, N# compris), filtres pays / état / tag /
+  emplacement, tri récents / pays / année / valeur. Pas de filtre « type » : les onglets séparent déjà pièces et
+  billets.
+- Fiche : photos par l'appareil photo ou la galerie (réduites à 1 600 px, redressées), champs v1, tags avec
+  suggestions, quantité, suppression avec confirmation. Rien n'est écrit avant « Enregistrer » ; les photos d'une
+  saisie abandonnée sont effacées (et, au démarrage, celles sans objet de plus d'un jour).
+- Ajout : recherche Numista (1 requête, puis 1 pour le détail de la fiche choisie) ou saisie libre. Doublons :
+  même N# déjà possédé (ajouter un exemplaire / ouvrir / nouvelle fiche) ou pièce du catalogue euro (renvoi vers
+  Euro ou Commémo).
+- Clé Numista dans Réglages, stockée à part (DataStore « secrets », exclu des sauvegardes) ; compteur des requêtes
+  du mois faites depuis le téléphone.
+- Écran Statistiques (Réglages) : types euro, commémos, autres pièces, billets, valeur estimée, pays.
+- Chaque onglet garde son état quand on en change (fiche en cours, filtres, pays ouvert).
+- Reste à vérifier par moi : recherche Numista réelle avec ma clé (non testée sur le téléphone, faute de clé
+  saisie) et le critère de fin (un billet avec photo et fiche Numista).

@@ -87,6 +87,21 @@ class CatalogLoaderTest {
     }
 
     @Test
+    fun `types de pieces courantes deduits des pieces, retires sans etre supprimes`() = runBlocking {
+        val coin1c = """{"key":"R:DE:2002-2026:-:2002:1","kind":"regular","country":"DE","year":2002,"cents":1,""" +
+            """"series":"DE:2002-2026:-","numista_type_id":5,"variant":true}"""
+        loader(catalog("v1", regular(2002), regular(2003).replace("112", "90"), coin1c)).load()
+        val euro2 = dao.type("DE:2002-2026:-:200")!!
+        assertEquals("90,112", euro2.numistaTypeIds)
+        assertEquals(false, euro2.variant)
+        assertEquals(true, dao.type("DE:2002-2026:-:1")!!.variant)
+
+        loader(catalog("v2", regular(2002))).load()
+        assertTrue(dao.type("DE:2002-2026:-:1")!!.retired)
+        assertEquals("112", dao.type("DE:2002-2026:-:200")!!.numistaTypeIds)
+    }
+
+    @Test
     fun `une piece retiree garde ses ateliers`() = runBlocking {
         loader(catalog("v1", regular(2002, """{"mark":"A"},{"mark":"J"}"""))).load()
         val id = dao.coin("R:DE:2002-2026:-:2002:200")!!.id

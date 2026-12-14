@@ -6,11 +6,12 @@ import fr.obole.app.data.collection.CollectionRepository
 import fr.obole.app.data.db.CountryEntity
 import fr.obole.app.data.db.EurikImportEntity
 import fr.obole.app.data.db.OboleDatabase
+import fr.obole.app.data.db.typeKey
 
-/** Où va une ligne Eurik : une commémorative du catalogue, ou les exemplaires « à placer » d'une série × valeur. */
+/** Où va une ligne Eurik : une commémorative du catalogue, ou les exemplaires sans année d'un type de pièce courante. */
 sealed interface ImportTarget {
     data class Coin(val coinId: Long) : ImportTarget
-    data class WithoutYear(val seriesKey: String, val cents: Int) : ImportTarget
+    data class WithoutYear(val typeKey: String) : ImportTarget
 }
 
 /** Une ligne reconnue : quantité déjà importée et quantité du fichier. */
@@ -116,10 +117,9 @@ class EurikImporter(
                 continue
             }
             for ((cents, quantity) in row.quantities) {
-                val key = "R:${match.key}:$cents"
-                changes += ImportChange(
-                    key, "$label ${centsLabel(cents)}", ImportTarget.WithoutYear(match.key, cents), previous[key] ?: 0, quantity,
-                )
+                val type = typeKey(match.key, cents)
+                val key = "R:$type"
+                changes += ImportChange(key, "$label ${centsLabel(cents)}", ImportTarget.WithoutYear(type), previous[key] ?: 0, quantity)
             }
         }
     }
@@ -138,7 +138,7 @@ class EurikImporter(
             if (delta <= 0) continue
             when (val target = change.target) {
                 is ImportTarget.Coin -> collection.addInTransaction(target.coinId, null, delta)
-                is ImportTarget.WithoutYear -> collection.addWithoutYearInTransaction(target.seriesKey, target.cents, delta)
+                is ImportTarget.WithoutYear -> collection.addWithoutYearInTransaction(target.typeKey, delta)
             }
             records += EurikImportEntity(change.key, change.wanted, time)
             lines++
@@ -147,6 +147,4 @@ class EurikImporter(
         dao.upsertImported(records)
         ImportResult(lines, pieces)
     }
-
-
 }

@@ -4,9 +4,11 @@ import androidx.room.withTransaction
 import fr.obole.app.data.db.CatalogInfo
 import fr.obole.app.data.db.CoinEntity
 import fr.obole.app.data.db.CountryEntity
+import fr.obole.app.data.db.EuroTypeEntity
 import fr.obole.app.data.db.MintEntity
 import fr.obole.app.data.db.OboleDatabase
 import fr.obole.app.data.db.SeriesEntity
+import fr.obole.app.data.db.typeKey
 import java.io.Reader
 
 /** Résultat d'un chargement : rien à faire (même version) ou catalogue fusionné. */
@@ -18,7 +20,7 @@ sealed interface LoadResult {
 /**
  * Charge le catalogue livré dans l'APK dans la base, si sa version a changé.
  * Fusion par `key` : une pièce déjà connue garde son id (ma collection y sera reliée), une nouvelle est ajoutée,
- * une pièce ou une série disparue du catalogue est marquée « retirée » sans être supprimée.
+ * une pièce, une série ou un type disparu du catalogue est marqué « retiré » sans être supprimé.
  */
 class CatalogLoader(private val db: OboleDatabase, private val openAsset: () -> Reader) {
 
@@ -47,6 +49,8 @@ class CatalogLoader(private val db: OboleDatabase, private val openAsset: () -> 
             dao.upsertSeries(
                 catalog.series.map { SeriesEntity(it.key, it.country, it.label, it.yearFrom, it.yearTo, it.variant) },
             )
+            dao.retireAllTypes()
+            dao.upsertTypes(regularTypes(catalog.coins))
             dao.retireAllCoins()
             val (known, new) = catalog.coins.partition { it.key in existing }
             dao.updateCoins(known.map { it.toEntity(existing.getValue(it.key)) })
@@ -73,6 +77,22 @@ class CatalogLoader(private val db: OboleDatabase, private val openAsset: () -> 
         generateSequence { reader.readLine() }.take(HEADER_LINES)
             .firstNotNullOfOrNull { VERSION_LINE.find(it)?.groupValues?.get(1) }
     }
+
+    /** Types de pièces courantes (série × valeur) des pièces du catalogue. */
+    private fun regularTypes(coins: List<CoinJson>): List<EuroTypeEntity> = coins
+        .filter { it.kind == CoinEntity.KIND_REGULAR && it.series != null }
+        .groupBy { it.series!! to it.cents }
+        .map { (id, typeCoins) ->
+            val (series, cents) = id
+            EuroTypeEntity(
+                key = typeKey(series, cents),
+                country = typeCoins.first().country,
+                seriesKey = series,
+                cents = cents,
+                variant = typeCoins.any { it.variant },
+                numistaTypeIds = typeCoins.mapNotNull { it.numistaTypeId }.distinct().sorted().joinToString(","),
+            )
+        }
 
     private fun CoinJson.toEntity(id: Long) = CoinEntity(
         id = id, key = key, kind = kind, country = country, year = year, cents = cents, seriesKey = series,

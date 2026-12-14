@@ -52,6 +52,10 @@ class MigrationTest {
         FrameworkSQLiteOpenHelperFactory().create(config).use { fill(it.writableDatabase) }
     }
 
+    /** Ouverture comme dans l'appli (OboleDatabase.create) : migrations manuelles comprises. */
+    private fun open(): OboleDatabase =
+        Room.databaseBuilder(context, OboleDatabase::class.java, DB).addMigrations(*MIGRATIONS).build().also { room = it }
+
     @Test
     fun `version 1 - catalogue garde, collection vide, alias vides`() = runBlocking {
         createDatabase(1) {
@@ -62,7 +66,7 @@ class MigrationTest {
                     "VALUES ('R:DE:2002:2002:200', 'regular', 'DE', 2002, 200, 0, 0, 0, 0, 0)",
             )
         }
-        val db = Room.databaseBuilder(context, OboleDatabase::class.java, DB).build().also { room = it }
+        val db = open()
         assertEquals("v1", db.catalogDao().version())
         assertEquals(2002, db.catalogDao().coin("R:DE:2002:2002:200")!!.year)
         assertEquals("", db.catalogDao().countries().single().aliases)
@@ -77,11 +81,40 @@ class MigrationTest {
             )
             it.execSQL("INSERT INTO eurik_import (key, quantity, importedAt) VALUES ('R:DE:2002:200', 5, 1)")
         }
-        val db = Room.databaseBuilder(context, OboleDatabase::class.java, DB).build().also { room = it }
+        val db = open()
         val item = db.collectionDao().all().single()
         assertEquals(5, item.quantity)
+        assertEquals("DE:2002:200", item.euroTypeKey) // v4 : série + valeur -> type
         assertEquals(null, db.collectionDao().coinNoteNow(1))
         assertEquals(5, db.collectionDao().importedQuantities().single().quantity)
+    }
+
+    @Test
+    fun `version 3 - types deduits des pieces, exemplaires sans annee relies au type, autres champs vides`() = runBlocking {
+        createDatabase(3) {
+            it.execSQL("INSERT INTO euro_countries (code, name, numistaIssuer, sortOrder, aliases) VALUES ('DE', 'Allemagne', 'allemagne', 0, '')")
+            val coin = "INSERT INTO euro_coins (key, kind, country, year, cents, seriesKey, variant, common, announced, setsOnly, numistaTypeId, retired) VALUES "
+            it.execSQL(coin + "('R:DE:2002:2002:200', 'regular', 'DE', 2002, 200, 'DE:2002', 0, 0, 0, 0, 90, 0)")
+            it.execSQL(coin + "('R:DE:2002:2003:200', 'regular', 'DE', 2003, 200, 'DE:2002', 0, 0, 0, 0, 12, 0)")
+            it.execSQL(coin + "('R:DE:2002:2002:100', 'regular', 'DE', 2002, 100, 'DE:2002', 0, 0, 0, 0, NULL, 1)")
+            it.execSQL(coin + "('C:DE:2006:sh', 'commemorative', 'DE', 2006, 200, NULL, 0, 0, 0, 0, 7, 0)")
+            it.execSQL("INSERT INTO items (quantity, euroSeriesKey, cents, createdAt, updatedAt) VALUES (3, 'DE:2002', 200, 1, 1)")
+            it.execSQL("INSERT INTO items (quantity, euroCoinId, mintMark, notes, createdAt, updatedAt) VALUES (2, 1, 'A', 'ok', 1, 2)")
+        }
+        val db = open()
+        val type = db.catalogDao().type("DE:2002:200")!!
+        assertEquals("12,90", type.numistaTypeIds)
+        assertEquals(false, type.retired)
+        assertEquals(true, db.catalogDao().type("DE:2002:100")!!.retired) // toutes ses pièces sont retirées
+        assertEquals(null, db.catalogDao().type("DE:2006:200")) // pas de type pour une commémorative
+
+        val (withoutYear, placed) = db.collectionDao().all()
+        assertEquals("DE:2002:200", withoutYear.euroTypeKey)
+        assertEquals(null, placed.euroTypeKey)
+        assertEquals(ItemEntity(id = 2, quantity = 2, euroCoinId = 1, mintMark = "A", notes = "ok", createdAt = 1, updatedAt = 2), placed)
+        val types = db.collectionDao().regularTypes().first().single()
+        assertEquals(3, types.withoutYear)
+        assertEquals(2, types.byYear)
     }
 
     private companion object {

@@ -54,6 +54,15 @@ interface CatalogDao {
     @Upsert
     suspend fun upsertSeries(series: List<SeriesEntity>)
 
+    @Query("UPDATE euro_types SET retired = 1")
+    suspend fun retireAllTypes()
+
+    @Upsert
+    suspend fun upsertTypes(types: List<EuroTypeEntity>)
+
+    @Query("SELECT * FROM euro_types WHERE key = :key")
+    suspend fun type(key: String): EuroTypeEntity?
+
     @Query("UPDATE euro_coins SET retired = 1")
     suspend fun retireAllCoins()
 

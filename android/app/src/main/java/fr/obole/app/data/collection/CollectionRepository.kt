@@ -11,7 +11,7 @@ import kotlinx.coroutines.flow.flowOf
 /**
  * Seul point d'écriture de ma collection (écrans et import Eurik) et lecture de l'avancement.
  * `items` ne contient que des exemplaires réels : un par pièce et par lettre d'atelier (`mintMark` null = sans
- * lettre), ou un lot sans année par série × valeur ; un objet ramené à 0 est supprimé. L'état et les notes d'une
+ * lettre), ou un lot sans année par type de pièce courante ; un objet ramené à 0 est supprimé. L'état et les notes d'une
  * pièce sont à part (`coin_notes`).
  */
 class CollectionRepository(
@@ -32,19 +32,19 @@ class CollectionRepository(
     suspend fun adjust(coinId: Long, mark: String?, delta: Int) = db.withTransaction { addInTransaction(coinId, mark, delta) }
 
     /**
-     * Place ici un exemplaire sans année de la série × valeur (import Eurik) : retiré des sans année, ajouté à la
+     * Place ici un exemplaire sans année du type de la pièce (import Eurik) : retiré des sans année, ajouté à la
      * pièce. Renvoie false si le lot est vide.
      */
-    suspend fun place(coinId: Long, seriesKey: String, cents: Int, mark: String?): Boolean = db.withTransaction {
-        if ((dao.withoutYearItem(seriesKey, cents)?.quantity ?: 0) == 0) return@withTransaction false
-        addWithoutYearInTransaction(seriesKey, cents, -1)
+    suspend fun place(coinId: Long, typeKey: String, mark: String?): Boolean = db.withTransaction {
+        if ((dao.withoutYearItem(typeKey)?.quantity ?: 0) == 0) return@withTransaction false
+        addWithoutYearInTransaction(typeKey, -1)
         addInTransaction(coinId, mark, 1)
         true
     }
 
-    /** Ajoute ou retire un exemplaire sans année d'un type (série × valeur) ; jamais en dessous de 0. */
-    suspend fun adjustWithoutYear(seriesKey: String, cents: Int, delta: Int) =
-        db.withTransaction { addWithoutYearInTransaction(seriesKey, cents, delta) }
+    /** Ajoute ou retire un exemplaire sans année d'un type de pièce courante ; jamais en dessous de 0. */
+    suspend fun adjustWithoutYear(typeKey: String, delta: Int) =
+        db.withTransaction { addWithoutYearInTransaction(typeKey, delta) }
 
     suspend fun setCondition(coinId: Long, condition: String?) = db.withTransaction {
         saveNote(coinNote(coinId).copy(condition = condition))
@@ -60,9 +60,9 @@ class CollectionRepository(
         saveOrDelete(item, delta)
     }
 
-    /** Exemplaires sans année d'une série × valeur ; à appeler dans une transaction. */
-    suspend fun addWithoutYearInTransaction(seriesKey: String, cents: Int, delta: Int) {
-        val item = dao.withoutYearItem(seriesKey, cents) ?: newItem().copy(euroSeriesKey = seriesKey, cents = cents)
+    /** Exemplaires sans année d'un type de pièce courante ; à appeler dans une transaction. */
+    suspend fun addWithoutYearInTransaction(typeKey: String, delta: Int) {
+        val item = dao.withoutYearItem(typeKey) ?: newItem().copy(euroTypeKey = typeKey)
         saveOrDelete(item, delta)
     }
 

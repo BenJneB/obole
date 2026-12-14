@@ -1,6 +1,5 @@
 package fr.obole.app.ui.commemo
 
-import androidx.annotation.StringRes
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -20,8 +19,6 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -49,6 +46,8 @@ import fr.obole.app.appContainer
 import fr.obole.app.data.collection.Completion
 import fr.obole.app.data.collection.Commemoratives
 import fr.obole.app.data.db.CommemorativeRow
+import fr.obole.app.ui.Choice
+import fr.obole.app.ui.Toggle
 import fr.obole.app.ui.euro.CoinSheet
 import fr.obole.app.ui.euro.flag
 import fr.obole.app.ui.euro.fraction
@@ -216,27 +215,6 @@ private fun Badge(quantity: Int) {
         }
     } else {
         Box(modifier.border(1.5.dp, MaterialTheme.colorScheme.onSurfaceVariant, CircleShape))
-    }
-}
-
-@Composable
-private fun Toggle(selected: Boolean, @StringRes label: Int, onChange: (Boolean) -> Unit) {
-    FilterChip(selected = selected, onClick = { onChange(!selected) }, label = { Text(stringResource(label)) })
-}
-
-/** Puce à menu déroulant : « Tous » ([allLabel]) ou une des [options] (libellé, valeur). */
-@Composable
-private fun <T> Choice(current: T?, options: List<Pair<String, T>>, allLabel: String, onSelect: (T?) -> Unit) {
-    var expanded by remember { mutableStateOf(false) }
-    val label = options.firstOrNull { it.second == current }?.first ?: allLabel
-    Box {
-        FilterChip(selected = current != null, onClick = { expanded = true }, label = { Text("$label ▾") })
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            DropdownMenuItem(text = { Text(allLabel) }, onClick = { onSelect(null); expanded = false })
-            options.forEach { (text, value) ->
-                DropdownMenuItem(text = { Text(text) }, onClick = { onSelect(value); expanded = false })
-            }
-        }
     }
 }
 

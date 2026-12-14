@@ -17,9 +17,9 @@ data class GridCell(
     val quantity: Int,
 )
 
-/** Exemplaires « à placer » d'une série × valeur. */
 /** Un type de pièce courante (série × valeur) : exemplaires sans année (import Eurik) et placés sur une année. */
 data class RegularType(
+    val typeKey: String,
     val country: String,
     val countryName: String,
     val sortOrder: Int,
@@ -66,8 +66,8 @@ interface CollectionDao {
     @Upsert
     suspend fun upsertImported(rows: List<EurikImportEntity>)
 
-    @Query("SELECT * FROM items WHERE euroCoinId IS NULL AND euroSeriesKey = :seriesKey AND cents = :cents LIMIT 1")
-    suspend fun withoutYearItem(seriesKey: String, cents: Int): ItemEntity?
+    @Query("SELECT * FROM items WHERE euroTypeKey = :typeKey LIMIT 1")
+    suspend fun withoutYearItem(typeKey: String): ItemEntity?
 
     @Insert
     suspend fun insert(item: ItemEntity): Long
@@ -96,19 +96,18 @@ interface CollectionDao {
     fun coinItems(coinId: Long): Flow<List<ItemEntity>>
 
     /**
-     * Tous les types de pièces courantes (série × valeur, toutes années confondues) du catalogue, avec mes
-     * exemplaires sans année et placés sur une année. Source unique de l'avancement (liste des pays) et des pages
-     * par type ; la règle de comptage est appliquée en Kotlin (RegularTypes).
+     * Tous les types de pièces courantes du catalogue, avec mes exemplaires sans année et placés sur une année.
+     * Source unique de l'avancement (liste des pays) et des pages par type ; la règle de comptage est appliquée en
+     * Kotlin (RegularTypes).
      */
     @Query(
         """
-        SELECT c.country, k.name AS countryName, k.sortOrder, c.seriesKey, c.cents, MAX(c.variant) AS variant,
-          (SELECT COALESCE(SUM(w.quantity), 0) FROM items w
-            WHERE w.euroCoinId IS NULL AND w.euroSeriesKey = c.seriesKey AND w.cents = c.cents) AS withoutYear,
-          COALESCE(SUM(i.quantity), 0) AS byYear
-        FROM euro_coins c JOIN euro_countries k ON k.code = c.country LEFT JOIN items i ON i.euroCoinId = c.id
-        WHERE c.kind = '${CoinEntity.KIND_REGULAR}' AND c.retired = 0 AND c.seriesKey IS NOT NULL
-        GROUP BY c.seriesKey, c.cents ORDER BY k.sortOrder
+        SELECT t.key AS typeKey, t.country, k.name AS countryName, k.sortOrder, t.seriesKey, t.cents, t.variant,
+          (SELECT COALESCE(SUM(w.quantity), 0) FROM items w WHERE w.euroTypeKey = t.key) AS withoutYear,
+          (SELECT COALESCE(SUM(i.quantity), 0) FROM items i JOIN euro_coins c ON c.id = i.euroCoinId
+            WHERE c.seriesKey = t.seriesKey AND c.cents = t.cents AND c.retired = 0) AS byYear
+        FROM euro_types t JOIN euro_countries k ON k.code = t.country
+        WHERE t.retired = 0 ORDER BY k.sortOrder
         """,
     )
     fun regularTypes(): Flow<List<RegularType>>
@@ -139,10 +138,8 @@ interface CollectionDao {
     )
     fun commemorativeRows(): Flow<List<CommemorativeRow>>
 
-    @Query(
-        "SELECT COALESCE(SUM(quantity), 0) FROM items WHERE euroCoinId IS NULL AND euroSeriesKey = :seriesKey AND cents = :cents",
-    )
-    fun withoutYearCount(seriesKey: String, cents: Int): Flow<Int>
+    @Query("SELECT COALESCE(SUM(quantity), 0) FROM items WHERE euroTypeKey = :typeKey")
+    fun withoutYearCount(typeKey: String): Flow<Int>
 
     @Query("SELECT * FROM coin_notes WHERE coinId = :coinId")
     fun coinNote(coinId: Long): Flow<CoinNoteEntity?>
@@ -155,5 +152,4 @@ interface CollectionDao {
 
     @Query("DELETE FROM coin_notes WHERE coinId = :coinId")
     suspend fun deleteCoinNote(coinId: Long)
-
 }

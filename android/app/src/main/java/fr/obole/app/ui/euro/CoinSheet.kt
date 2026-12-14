@@ -38,6 +38,7 @@ import fr.obole.app.R
 import fr.obole.app.appContainer
 import fr.obole.app.data.db.CoinEntity
 import fr.obole.app.data.db.Condition
+import fr.obole.app.data.db.typeKey
 import fr.obole.app.data.centsLabel
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
@@ -68,10 +69,9 @@ fun CoinSheet(coinId: Long, onDismiss: () -> Unit) {
     val dao = container.database.collectionDao()
     val items by remember(coinId) { dao.coinItems(coinId) }.collectAsStateWithLifecycle(initialValue = emptyList())
     val note by remember(coinId) { dao.coinNote(coinId) }.collectAsStateWithLifecycle(initialValue = null)
-    // Lot « à placer » de la série × valeur de la pièce (pièces courantes importées d'Eurik)
-    val seriesKey = info?.coin?.seriesKey
-    val cents = info?.coin?.cents ?: 0
-    val pool by remember(seriesKey, cents) { seriesKey?.let { dao.withoutYearCount(it, cents) } ?: flowOf(0) }
+    // Exemplaires sans année du type de la pièce (pièces courantes importées d'Eurik)
+    val type = info?.coin?.let { coin -> coin.seriesKey?.let { typeKey(it, coin.cents) } }
+    val pool by remember(type) { type?.let { dao.withoutYearCount(it) } ?: flowOf(0) }
         .collectAsStateWithLifecycle(initialValue = 0)
 
     ModalBottomSheet(onDismissRequest = onDismiss) {
@@ -108,13 +108,13 @@ fun CoinSheet(coinId: Long, onDismiss: () -> Unit) {
                 }
             }
 
-            if (pool > 0 && coin.seriesKey != null) {
+            if (pool > 0 && type != null) {
                 HorizontalDivider()
                 Text(stringResource(R.string.place_here, pool), color = MaterialTheme.colorScheme.primary)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     (listOf<String?>(null) + marks).forEach { mark ->
                         AssistChip(
-                            onClick = { scope.launch { repo.place(coinId, coin.seriesKey, coin.cents, mark) } },
+                            onClick = { scope.launch { repo.place(coinId, type, mark) } },
                             label = { Text(mark ?: stringResource(R.string.no_mint_mark)) },
                         )
                     }

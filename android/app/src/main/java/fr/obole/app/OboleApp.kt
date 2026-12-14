@@ -15,6 +15,12 @@ import fr.obole.app.data.catalog.CatalogLoader
 import fr.obole.app.data.collection.CollectionRepository
 import fr.obole.app.data.settings.AppSettings
 import fr.obole.app.data.settings.settingsDataStore
+import fr.obole.app.data.settings.Secrets
+import fr.obole.app.data.settings.secretsDataStore
+import fr.obole.app.data.numista.NumistaClient
+import fr.obole.app.data.objects.ObjectRepository
+import fr.obole.app.data.objects.PhotoStore
+import java.time.YearMonth
 import fr.obole.app.data.db.OboleDatabase
 import fr.obole.app.data.eurik.EurikImporter
 import kotlinx.coroutines.CoroutineExceptionHandler
@@ -32,6 +38,7 @@ class OboleApp : Application(), SingletonImageLoader.Factory {
     override fun onCreate() {
         super.onCreate()
         container.loadCatalog()
+        container.cleanPhotos()
     }
 
     /**
@@ -61,6 +68,14 @@ class AppContainer(context: Context) {
     val settings = AppSettings(context.settingsDataStore)
     val collection = CollectionRepository(database, settings.includeVariants)
     val eurikImporter = EurikImporter(database, collection)
+    val secrets = Secrets(context.secretsDataStore)
+    val photos = PhotoStore(context.filesDir, context.cacheDir)
+    val objects = ObjectRepository(database, photos)
+    val numista = NumistaClient(
+        http = { httpClient },
+        apiKey = secrets::numistaKeyNow,
+        onRequest = { settings.countNumistaRequest(currentMonth()) },
+    )
     private val catalogLoader = CatalogLoader(database) {
         context.assets.open(CatalogLoader.ASSET).reader()
     }
@@ -68,6 +83,13 @@ class AppContainer(context: Context) {
     /** Erreur du dernier chargement du catalogue (affichée par l'onglet Euro), null si tout va bien. */
     private val _catalogError = MutableStateFlow<String?>(null)
     val catalogError: StateFlow<String?> = _catalogError
+
+    /** Photos abandonnées (saisie interrompue) : effacées en fond. */
+    fun cleanPhotos() {
+        appScope.launch(Dispatchers.IO) {
+            objects.deleteOrphanPhotos().takeIf { it > 0 }?.let { Log.i("OboleApp", "$it photo(s) orpheline(s) effacée(s)") }
+        }
+    }
 
     fun loadCatalog() {
         appScope.launch(Dispatchers.IO) {
@@ -77,6 +99,9 @@ class AppContainer(context: Context) {
         }
     }
 }
+
+/** Mois courant (AAAA-MM), unité du quota Numista. */
+fun currentMonth(): String = YearMonth.now().toString()
 
 val Context.appContainer: AppContainer
     get() = (applicationContext as OboleApp).container

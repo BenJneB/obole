@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
@@ -21,6 +22,13 @@ class AppSettings(private val store: DataStore<Preferences>) {
 
     suspend fun setIncludeVariants(value: Boolean) {
         store.edit { it[INCLUDE_VARIANTS] = value }
+    }
+
+    /** Date (ms) de la dernière sauvegarde ZIP faite ou restaurée, null si jamais (rappel au-delà de 30 jours). */
+    val lastBackup: Flow<Long?> = store.data.map { it[LAST_BACKUP] }.distinctUntilChanged()
+
+    suspend fun setLastBackup(millis: Long) {
+        store.edit { it[LAST_BACKUP] = millis }
     }
 
     /** Requêtes Numista faites depuis le téléphone ce mois-ci ([month] = AAAA-MM), pour suivre le quota. */
@@ -39,5 +47,6 @@ class AppSettings(private val store: DataStore<Preferences>) {
         val INCLUDE_VARIANTS = booleanPreferencesKey("include_variants")
         val NUMISTA_MONTH = stringPreferencesKey("numista_month")
         val NUMISTA_REQUESTS = intPreferencesKey("numista_requests")
+        val LAST_BACKUP = longPreferencesKey("last_backup")
     }
 }

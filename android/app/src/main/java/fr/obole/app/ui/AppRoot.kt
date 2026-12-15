@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -13,11 +15,17 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import fr.obole.app.appContainer
+import fr.obole.app.data.backup.backupDue
+import kotlinx.coroutines.flow.combine
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import fr.obole.app.data.db.ObjectType
@@ -36,6 +44,12 @@ fun AppRoot() {
     var tabName by rememberSaveable { mutableStateOf(Tab.Default.name) }
     val tab = Tab.fromName(tabName)
     val stateHolder = rememberSaveableStateHolder()
+    val container = LocalContext.current.appContainer
+    val backupDue by remember {
+        combine(container.settings.lastBackup, container.database.exportDao().itemCount()) { last, items ->
+            backupDue(last, items, System.currentTimeMillis())
+        }
+    }.collectAsStateWithLifecycle(initialValue = false)
     BackHandler(enabled = tab != Tab.Default) { tabName = Tab.Default.name }
 
     Scaffold(
@@ -45,7 +59,11 @@ fun AppRoot() {
                     NavigationBarItem(
                         selected = item == tab,
                         onClick = { tabName = item.name },
-                        icon = { Text(item.glyph, fontSize = 22.sp) },
+                        icon = {
+                            // Rappel discret : pastille sur Réglages quand une sauvegarde est due
+                            if (item == Tab.Settings && backupDue) BadgedBox(badge = { Badge() }) { Text(item.glyph, fontSize = 22.sp) }
+                            else Text(item.glyph, fontSize = 22.sp)
+                        },
                         label = { Text(stringResource(item.label)) },
                     )
                 }

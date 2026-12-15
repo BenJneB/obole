@@ -25,6 +25,7 @@ abstract class OboleDatabase : RoomDatabase() {
     abstract fun catalogDao(): CatalogDao
     abstract fun collectionDao(): CollectionDao
     abstract fun objectDao(): ObjectDao
+    abstract fun exportDao(): ExportDao
 
     companion object {
         fun create(context: Context): OboleDatabase =

@@ -37,9 +37,20 @@ class CollectionRepository(
      */
     suspend fun place(coinId: Long, typeKey: String, mark: String?): Boolean = db.withTransaction {
         if ((dao.withoutYearItem(typeKey)?.quantity ?: 0) == 0) return@withTransaction false
-        addWithoutYearInTransaction(typeKey, -1)
-        addInTransaction(coinId, mark, 1)
+        placeInTransaction(coinId, typeKey, mark, 1)
         true
+    }
+
+    /** Range `count` exemplaires sans année du type sur la pièce ; à appeler dans une transaction. */
+    suspend fun placeInTransaction(coinId: Long, typeKey: String, mark: String?, count: Int) {
+        addWithoutYearInTransaction(typeKey, -count)
+        addInTransaction(coinId, mark, count)
+    }
+
+    /** Donne la lettre `mark` à `count` exemplaires sans lettre de la pièce ; à appeler dans une transaction. */
+    suspend fun markInTransaction(coinId: Long, mark: String, count: Int) {
+        addInTransaction(coinId, null, -count)
+        addInTransaction(coinId, mark, count)
     }
 
     /** Ajoute ou retire un exemplaire sans année d'un type de pièce courante ; jamais en dessous de 0. */

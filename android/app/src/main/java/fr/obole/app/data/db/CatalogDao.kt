@@ -35,6 +35,10 @@ interface CatalogDao {
     @Query("SELECT * FROM euro_series WHERE retired = 0")
     suspend fun activeSeries(): List<SeriesEntity>
 
+    /** Pièces euro du catalogue en vigueur (import détaillé Eurik). */
+    @Query("SELECT * FROM euro_coins WHERE retired = 0")
+    suspend fun activeCoins(): List<CoinEntity>
+
     @Query("SELECT * FROM euro_series WHERE country = :country AND retired = 0 ORDER BY variant, yearFrom")
     fun countrySeries(country: String): Flow<List<SeriesEntity>>
 

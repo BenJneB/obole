@@ -271,3 +271,32 @@ photo         id, item_id, side, path, thumb_path
 - Chaque onglet garde son état quand on en change (fiche en cours, filtres, pays ouvert).
 - Reste à vérifier par moi : recherche Numista réelle avec ma clé (non testée sur le téléphone, faute de clé
   saisie) et le critère de fin (un billet avec photo et fiche Numista).
+
+## 8 octies. Résultat de la phase A6 (2026-12-14)
+- Réglages → « Export et sauvegarde » ; fichiers créés par « Enregistrer sous » (Drive, Téléchargements…).
+- **Export CSV** : colonnes d'Obole v1 dans le même ordre (BOM UTF-8, virgule, CRLF), puis `euro_kind`
+  (commemorative / regular / regular_without_year) et `euro_key`. Une pièce euro est décrite par le catalogue :
+  pays, valeur (« 2 € », « 50 c »), monnaie « euro », année, titre ou série, N# Numista, état et notes de la pièce.
+  **Export JSON** : `{ exported_at, items: [...] }` comme la v1, photos en liste.
+- **Sauvegarde ZIP** : `backup.json` (objets, photos, états et notes, suivi de l'import Eurik, réglage des
+  variétés ; jamais la clé Numista) + `photos/`. Les pièces y sont désignées par leur clé du catalogue, pas par
+  leur id : la restauration marche après une réinstallation. Le catalogue n'y est pas (il vient de l'APK).
+- **Restauration** : aperçu (date, fiches, exemplaires, photos, lignes inconnues du catalogue de cette version),
+  confirmation, puis remplacement complet de la collection. Chemins du ZIP limités à `photos/<nom>.jpg`.
+- **Rappel** : pastille sur Réglages et ligne « Pense à en faire une » si la collection n'est pas vide et que la
+  dernière sauvegarde date de plus de 30 jours (ou n'existe pas).
+- Sauvegarde Android automatique : déjà en place depuis A0 (base et réglages ; photos et clé exclues).
+- Vérifié sur le téléphone (appli dev) : sauvegarde (301 fiches, 404 exemplaires) puis restauration sur place,
+  identique.
+- Critère de fin vérifié le 2026-12-15 (appli dev) : billet avec photo ajouté, sauvegarde ZIP (302 fiches, 405
+  exemplaires, 1 photo) → désinstallation → réinstallation → restauration : collection identique (comparaison
+  champ par champ, clés du catalogue au lieu des id) et photo identique octet pour octet.
+- Constaté : à la réinstallation, Android remet de lui-même une ancienne copie de la base (sauvegarde Android
+  automatique, ici en v3 et vide), migrée au lancement ; la restauration ZIP la remplace ensuite entièrement.
+- Ajout (2026-12-15) : import d'une **sauvegarde Eurik `.db`** (même bouton « Importer depuis Eurik »). Table
+  `MyCollection`, code `PPAAAAVVV` + type R/C/S + numéro + lettre d'atelier (`-` = sans lettre) : années et ateliers
+  réels. Complète la collection jusqu'aux quantités Eurik (lettre donnée à un exemplaire sans lettre, puis exemplaire
+  « à placer » rangé, puis ajout) ; marque les clés `eurik_import` pour qu'un import Excel ultérieur ne double rien.
+  C1/C2 : ordre Eurik ≠ export Excel (Allemagne) → rattachés seulement si les quantités possédées ne laissent qu'un
+  choix (ou si aucun choix ne change rien). Essai sur l'appli dev avec ma vraie sauvegarde : 202 « à placer »
+  rangés, 76 lettres ajoutées, 11 lignes non reprises (DE 2015 C1/C2 avec ateliers, MT 2017 variété « F »).

@@ -18,14 +18,18 @@ import fr.obole.app.data.settings.settingsDataStore
 import fr.obole.app.data.settings.Secrets
 import fr.obole.app.data.settings.secretsDataStore
 import fr.obole.app.data.numista.NumistaClient
+import fr.obole.app.data.backup.Backup
+import fr.obole.app.data.export.CollectionExport
 import fr.obole.app.data.objects.ObjectRepository
 import fr.obole.app.data.objects.PhotoStore
 import java.time.YearMonth
 import fr.obole.app.data.db.OboleDatabase
+import fr.obole.app.data.eurik.EurikDbImporter
 import fr.obole.app.data.eurik.EurikImporter
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -68,9 +72,12 @@ class AppContainer(context: Context) {
     val settings = AppSettings(context.settingsDataStore)
     val collection = CollectionRepository(database, settings.includeVariants)
     val eurikImporter = EurikImporter(database, collection)
+    val eurikDbImporter = EurikDbImporter(database, collection)
     val secrets = Secrets(context.secretsDataStore)
     val photos = PhotoStore(context.filesDir, context.cacheDir)
     val objects = ObjectRepository(database, photos)
+    val export = CollectionExport(database)
+    val backup = Backup(database, photos)
     val numista = NumistaClient(
         http = { httpClient },
         apiKey = secrets::numistaKeyNow,
@@ -91,12 +98,19 @@ class AppContainer(context: Context) {
         }
     }
 
+    /** Chargement du catalogue en cours ou fini : la restauration l'attend (pièces désignées par leur clé). */
+    private var catalogJob: Job? = null
+
     fun loadCatalog() {
-        appScope.launch(Dispatchers.IO) {
+        catalogJob = appScope.launch(Dispatchers.IO) {
             _catalogError.value = runCatching { catalogLoader.load() }
                 .onSuccess { Log.i("OboleApp", "Catalogue : $it") }
                 .exceptionOrNull()?.let { "Catalogue illisible : ${it.message}" }
         }
+    }
+
+    suspend fun awaitCatalog() {
+        catalogJob?.join()
     }
 }
 

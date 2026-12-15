@@ -18,6 +18,7 @@ import fr.obole.app.data.settings.settingsDataStore
 import fr.obole.app.data.settings.Secrets
 import fr.obole.app.data.settings.secretsDataStore
 import fr.obole.app.data.numista.NumistaClient
+import fr.obole.app.data.numista.NumistaSync
 import fr.obole.app.data.backup.Backup
 import fr.obole.app.data.export.CollectionExport
 import fr.obole.app.data.objects.ObjectRepository
@@ -73,7 +74,7 @@ class AppContainer(context: Context) {
     val collection = CollectionRepository(database, settings.includeVariants)
     val eurikImporter = EurikImporter(database, collection)
     val eurikDbImporter = EurikDbImporter(database, collection)
-    val secrets = Secrets(context.secretsDataStore)
+    val secrets = Secrets(context.secretsDataStore, BuildConfig.NUMISTA_API_KEY)
     val photos = PhotoStore(context.filesDir, context.cacheDir)
     val objects = ObjectRepository(database, photos)
     val export = CollectionExport(database)
@@ -83,6 +84,7 @@ class AppContainer(context: Context) {
         apiKey = secrets::numistaKeyNow,
         onRequest = { settings.countNumistaRequest(currentMonth()) },
     )
+    val numistaSync = NumistaSync(database, numista)
     private val catalogLoader = CatalogLoader(database) {
         context.assets.open(CatalogLoader.ASSET).reader()
     }

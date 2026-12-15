@@ -38,35 +38,47 @@ import fr.obole.app.currentMonth
 import fr.obole.app.ui.stats.StatsScreen
 import kotlinx.coroutines.launch
 
-/** Onglet Réglages : statistiques, variétés, clé Numista, export et sauvegarde, import Eurik, version. */
+/** Onglet Réglages : statistiques, variétés, clé Numista et synchro, export et sauvegarde, import Eurik, version. */
 @Composable
 fun SettingsTab() {
     var stats by rememberSaveable { mutableStateOf(false) }
-    BackHandler(enabled = stats) { stats = false }
+    var sync by rememberSaveable { mutableStateOf(false) }
+    BackHandler(enabled = stats || sync) { stats = false; sync = false }
     if (stats) {
         StatsScreen(onBack = { stats = false })
+        return
+    }
+    if (sync) {
+        NumistaSyncScreen(onBack = { sync = false })
         return
     }
     val context = LocalContext.current
     val version = remember { context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty() }
     Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(
-            Modifier.fillMaxWidth().clickable { stats = true }.padding(vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(stringResource(R.string.stats_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-            Text("›", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
-        }
+        ScreenLink(stringResource(R.string.stats_title), onClick = { stats = true })
         HorizontalDivider()
         VariantsSetting()
         HorizontalDivider()
         NumistaKeySetting()
+        ScreenLink(stringResource(R.string.sync_title), stringResource(R.string.sync_row_help), onClick = { sync = true })
         HorizontalDivider()
         BackupView()
         HorizontalDivider()
         EurikImportView()
         HorizontalDivider()
         Text(stringResource(R.string.version, version), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** Ligne qui ouvre un écran de Réglages. */
+@Composable
+private fun ScreenLink(title: String, help: String? = null, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            help?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
+        Text("›", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
     }
 }
 
@@ -98,6 +110,7 @@ private fun NumistaKeySetting() {
     val container = LocalContext.current.appContainer
     val scope = rememberCoroutineScope()
     val stored by container.secrets.numistaKey.collectAsStateWithLifecycle(initialValue = null)
+    val typed by container.secrets.storedNumistaKey.collectAsStateWithLifecycle(initialValue = null)
     val month = remember { currentMonth() }
     val requests by remember(month) { container.settings.numistaRequests(month) }.collectAsStateWithLifecycle(initialValue = 0)
     val key = rememberTextFieldState()
@@ -122,7 +135,7 @@ private fun NumistaKeySetting() {
             Text(stringResource(R.string.save))
         }
     }
-    if (stored != null) {
+    if (typed != null) {
         TextButton(onClick = { scope.launch { container.secrets.setNumistaKey("") } }) { Text(stringResource(R.string.numista_key_remove)) }
     }
     Text(

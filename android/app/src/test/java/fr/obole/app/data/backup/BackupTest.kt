@@ -5,6 +5,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import fr.obole.app.data.catalog.CatalogLoader
 import fr.obole.app.data.collection.CollectionRepository
+import fr.obole.app.data.db.NumistaLinkEntity
 import fr.obole.app.data.db.ObjectType
 import fr.obole.app.data.db.OboleDatabase
 import fr.obole.app.data.db.PhotoSide
@@ -89,6 +90,7 @@ class BackupTest {
         val note = old.photo("billet")
         old.objects.save(ObjectDraft(objectType = ObjectType.BANKNOTE, country = "France", tags = "album", photos = mapOf(PhotoSide.OBVERSE to note)))
         old.db.collectionDao().upsertImported(listOf(fr.obole.app.data.db.EurikImportEntity("R:DE:2002:200", 3, 5)))
+        old.db.numistaDao().upsertLink(NumistaLinkEntity("R:DE:2002:2002:200", 112, "2 Euro", 6))
         val zip = zipOf(old)
 
         // Nouveau téléphone : catalogue chargé dans un autre ordre, donc d'autres id ; une ancienne collection à remplacer
@@ -116,6 +118,7 @@ class BackupTest {
         assertTrue(new.objects.objects(ObjectType.COIN).first().isEmpty())
         assertFalse(File(new.files, stale).exists()) // photo de la collection remplacée
         assertEquals(3, new.db.collectionDao().importedQuantities().single().quantity)
+        assertEquals(listOf(NumistaLinkEntity("R:DE:2002:2002:200", 112, "2 Euro", 6)), new.db.numistaDao().links())
     }
 
     @Test

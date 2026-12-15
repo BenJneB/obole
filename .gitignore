@@ -25,13 +25,6 @@ __pycache__/
 htmlcov/
 *.egg-info/
 
-# --- Node / frontend ----------------------------------------------------------------
-node_modules/
-frontend/dist/
-frontend/dev-dist/
-*.tsbuildinfo
-npm-debug.log*
-
 # --- IDE / système -------------------------------------------------------------------
 .idea/
 .vscode/

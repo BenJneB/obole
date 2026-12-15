@@ -1,9 +1,6 @@
-# Intégration continue : à chaque pull request (et à la demande depuis l'onglet Actions).
-# - backend : ruff + pytest sous Ubuntu ET Windows (le serveur tourne sous Windows 11).
-#   Les tests simulent Ollama et Numista : ni GPU, ni réseau, ni clé API nécessaires.
-# - scripts : shellcheck (.sh), analyse PowerShell (.ps1, ASCII obligatoire pour PowerShell 5.1),
-#   marqueurs de conflit Git oubliés.
-# - frontend : ESLint, vérification des types TypeScript, compilation (Vite + PWA).
+# Intégration continue du dépôt, à chaque pull request (et à la demande depuis l'onglet Actions) :
+# marqueurs de conflit Git oubliés, dans tout le dépôt. Quelques secondes.
+# L'appli Android a son workflow (android.yml), l'outil catalogue le sien (catalogue.yml).
 name: CI
 
 on:
@@ -19,96 +16,12 @@ permissions:
   contents: read
 
 jobs:
-  backend:
-    name: Backend (${{ matrix.os }})
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
-    defaults:
-      run:
-        working-directory: backend
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Installer uv
-        uses: astral-sh/setup-uv@v6
-        with:
-          enable-cache: true
-          cache-dependency-glob: backend/uv.lock
-
-      - name: Installer Python et les dépendances (versions figées par uv.lock)
-        run: uv sync --locked
-
-      - name: Ruff
-        run: uv run ruff check . ../scripts
-
-      - name: Pytest
-        run: uv run pytest
-
-  frontend:
-    name: Frontend
+  depot:
+    name: Dépôt
     runs-on: ubuntu-latest
-    timeout-minutes: 10
-    defaults:
-      run:
-        working-directory: frontend
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
-
-      - name: Installer les dépendances (versions figées par package-lock.json)
-        run: npm ci --no-audit --no-fund
-
-      - name: ESLint
-        run: npm run lint
-
-      - name: Types et compilation
-        run: npm run build
-
-  scripts:
-    name: Scripts et dépôt
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Shellcheck
-        run: shellcheck scripts/*.sh
-
-      - name: PowerShell en ASCII (PowerShell 5.1 lit mal l'UTF-8 sans BOM)
-        run: |
-          if LC_ALL=C grep -nP '[^\x00-\x7F]' scripts/*.ps1; then
-            echo "::error::Caracteres non ASCII dans un script PowerShell (voir ci-dessus)"
-            exit 1
-          fi
-
-      - name: PowerShell - syntaxe et PSScriptAnalyzer
-        shell: pwsh
-        run: |
-          $failed = $false
-          foreach ($file in Get-ChildItem scripts -Filter *.ps1) {
-            $tokens = $null; $errors = $null
-            [System.Management.Automation.Language.Parser]::ParseFile($file.FullName, [ref]$tokens, [ref]$errors) | Out-Null
-            foreach ($e in $errors) {
-              Write-Output "::error file=scripts/$($file.Name),line=$($e.Extent.StartLineNumber)::$($e.Message)"
-              $failed = $true
-            }
-          }
-          Install-Module PSScriptAnalyzer -Force -Scope CurrentUser
-          $issues = Invoke-ScriptAnalyzer -Path scripts -Recurse -Severity Error
-          foreach ($i in $issues) {
-            Write-Output "::error file=scripts/$($i.ScriptName),line=$($i.Line)::$($i.RuleName): $($i.Message)"
-            $failed = $true
-          }
-          if ($failed) { exit 1 }
 
       - name: Marqueurs de conflit Git oubliés
         run: |

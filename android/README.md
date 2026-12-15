@@ -3,8 +3,9 @@
 Collection de pièces euro, commémoratives, autres pièces et billets, **entièrement sur le téléphone** : pas de
 serveur, export complet à tout moment. Plan et phases : [`../OBOLE-PLAN-V2.md`](../OBOLE-PLAN-V2.md).
 
-> État : **phase A4** (catalogue euro, import Eurik, grilles Euro courant, liste des commémoratives). Pièces et
-> Billets arrivent en A5.
+> État : phases A0 à A6 faites (catalogue euro, import Eurik `.xls` et `.db`, Euro courant, Commémo, Pièces,
+> Billets, export et sauvegarde). Synchro Numista (A7) écrite, à valider par un premier envoi réel : voir
+> [`../OBOLE-PLAN-V3.md`](../OBOLE-PLAN-V3.md).
 
 ## 1. Créer la clé de signature (une seule fois)
 
@@ -65,7 +66,11 @@ Depuis `android/` :
 Le build **debug** s'installe à côté de l'appli publiée : paquet `fr.obole.app.debug`, nommé « Obole dev », avec
 ses propres données.
 
-**Signature en local** (facultatif) : copie `.env.example` en `.env` (ignoré par git) et remplis-le.
+**Signature en local** : copie `.env.example` en `.env` (ignoré par git) et remplis-le (ou mets les mêmes
+variables dans le `.env` à la racine du dépôt). Sans les quatre valeurs, `assembleRelease` **échoue** dès le départ :
+un APK release signé avec la clé de debug ne s'installerait pas par-dessus l'appli publiée (il faudrait la
+désinstaller, donc perdre ses données). Avant d'installer un APK construit en local par-dessus l'appli signée,
+compare quand même les certificats : `apksigner verify --print-certs obole.apk`.
 
 Organisation du code (`app/src/main/java/fr/obole/app/`) :
 - `MainActivity.kt`, `OboleApp.kt` : points d'entrée ; `AppContainer` (dépendances) charge le catalogue au démarrage ;

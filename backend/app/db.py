@@ -1,9 +1,9 @@
-"""Connexion SQLite et migrations simples.
+"""Connexion SQLite (cache Numista de l'outil catalogue) et migrations simples.
 
 La version du schéma est stockée dans `PRAGMA user_version`. Chaque migration est une fonction
 appliquée une seule fois, dans l'ordre. Pour faire évoluer le schéma : modifier models.py, puis
 AJOUTER une fonction à la fin de MIGRATIONS (ne jamais modifier une migration déjà livrée).
-Exemple : `conn.exec_driver_sql("ALTER TABLE items ADD COLUMN weight REAL")`.
+Exemple : `conn.exec_driver_sql("ALTER TABLE api_usage ADD COLUMN note TEXT")`.
 """
 
 import json
@@ -35,11 +35,6 @@ def make_engine(data_dir: Path) -> Engine:
         cursor.execute("PRAGMA foreign_keys = ON")
         cursor.execute("PRAGMA journal_mode = WAL")  # lectures pendant une écriture
         cursor.close()
-        # lower() de SQLite ne connaît que l'ASCII (« É » reste « É ») : remplacé par celui de Python,
-        # pour que toutes les comparaisons sans casse (filtres, ilike, stats) gèrent les accents
-        dbapi_conn.create_function(
-            "lower", 1, lambda v: v.lower() if isinstance(v, str) else v, deterministic=True
-        )
 
     return engine
 
@@ -84,19 +79,15 @@ def _m2_import_poc_cache(conn: Connection, data_dir: Path) -> None:
         log.info("%d réponse(s) Numista reprise(s) du cache du POC", imported)
 
 
-def _m3_normalize_tags(conn: Connection, data_dir: Path) -> None:
-    """Phase 3 : tags au format normalisé (voir models.normalize_tags), requis par le filtre par tag."""
-    rows = conn.exec_driver_sql("SELECT id, tags FROM items WHERE tags IS NOT NULL").all()
-    for item_id, tags in rows:
-        normalized = models.normalize_tags(tags)
-        if normalized != tags:
-            conn.exec_driver_sql("UPDATE items SET tags = ? WHERE id = ?", (normalized, item_id))
+def _m3_retired(conn: Connection, data_dir: Path) -> None:
+    """Ancienne migration de la v1 (tags de la table items, serveur retiré) : gardée vide pour que les
+    numéros de version restent ceux des bases existantes."""
 
 
 MIGRATIONS: list[Callable[[Connection, Path], None]] = [
     _m1_initial_schema,
     _m2_import_poc_cache,
-    _m3_normalize_tags,
+    _m3_retired,
 ]
 
 

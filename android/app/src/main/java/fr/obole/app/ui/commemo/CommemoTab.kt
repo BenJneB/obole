@@ -33,20 +33,18 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import coil3.compose.AsyncImage
 import fr.obole.app.R
 import fr.obole.app.appContainer
 import fr.obole.app.data.collection.Completion
 import fr.obole.app.data.collection.Commemoratives
 import fr.obole.app.data.db.CommemorativeRow
 import fr.obole.app.ui.Choice
+import fr.obole.app.ui.CoinThumb
 import fr.obole.app.ui.Toggle
 import fr.obole.app.ui.euro.CoinSheet
 import fr.obole.app.ui.euro.flag
@@ -177,12 +175,7 @@ private fun CommemoRow(row: CommemorativeRow, showYear: Boolean, onClick: () -> 
         Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        AsyncImage(
-            model = row.thumb,
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.size(THUMB).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant),
-        )
+        CoinThumb(row.thumb, THUMB, description = null)
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
             val tags = listOfNotNull(

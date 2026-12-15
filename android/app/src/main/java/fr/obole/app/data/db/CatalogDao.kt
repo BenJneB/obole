@@ -18,6 +18,12 @@ data class CatalogSummary(
 
 data class CoinKeyId(val key: String, val id: Long)
 
+/** Vignettes Numista des deux faces d'une pièce (URL, null si Numista n'en a pas). */
+data class CoinThumbs(val obverse: String?, val reverse: String?)
+
+/** Vignette d'une série (côté national), pour la reconnaître dans la page d'un pays. */
+data class SeriesThumb(val seriesKey: String, val thumb: String?)
+
 @Dao
 interface CatalogDao {
     @Query("SELECT version FROM catalog_info WHERE id = 1")
@@ -111,4 +117,26 @@ interface CatalogDao {
 
     @Query("SELECT * FROM euro_series WHERE key = :key")
     suspend fun series(key: String): SeriesEntity?
+
+    /** Vignettes d'un type (série × valeur) : celles de sa pièce la plus récente qui en a (le dessin peut changer). */
+    @Query(
+        """
+        SELECT obverseThumb AS obverse, reverseThumb AS reverse FROM euro_coins
+        WHERE seriesKey = :seriesKey AND cents = :cents AND retired = 0 AND obverseThumb IS NOT NULL
+        ORDER BY year DESC LIMIT 1
+        """,
+    )
+    suspend fun typeThumbs(seriesKey: String, cents: Int): CoinThumbs?
+
+    /** Une vignette par série d'un pays : côté national de la plus haute valeur, année la plus récente. */
+    @Query(
+        """
+        SELECT s.key AS seriesKey,
+          (SELECT c.obverseThumb FROM euro_coins c
+           WHERE c.seriesKey = s.key AND c.retired = 0 AND c.obverseThumb IS NOT NULL
+           ORDER BY c.cents DESC, c.year DESC LIMIT 1) AS thumb
+        FROM euro_series s WHERE s.country = :country AND s.retired = 0
+        """,
+    )
+    fun seriesThumbs(country: String): Flow<List<SeriesThumb>>
 }

@@ -6,14 +6,16 @@ plugins {
     alias(libs.plugins.room)
 }
 
-// Valeurs locales : variable d'environnement, sinon ligne `NOM=valeur` du fichier android/.env (ignoré par git,
-// modèle dans android/.env.example). Le fichier est relu à chaque build.
-val dotEnv: Map<String, String> = providers.fileContents(rootProject.layout.projectDirectory.file(".env")).asText.orNull
+// Valeurs locales : variable d'environnement, sinon ligne `NOM=valeur` du fichier android/.env, sinon du .env à la
+// racine du dépôt (tous deux ignorés par git, modèle dans android/.env.example). Relus à chaque build.
+fun readDotEnv(file: RegularFile): Map<String, String> = providers.fileContents(file).asText.orNull
     ?.lineSequence()
     ?.map(String::trim)
     ?.filter { it.isNotEmpty() && !it.startsWith("#") && '=' in it }
     ?.associate { it.substringBefore('=').trim() to it.substringAfter('=').trim().removeSurrounding("\"") }
     .orEmpty()
+val dotEnv: Map<String, String> =
+    readDotEnv(rootProject.layout.projectDirectory.file("../.env")) + readDotEnv(rootProject.layout.projectDirectory.file(".env"))
 fun env(name: String): String? =
     (providers.environmentVariable(name).orNull ?: dotEnv[name])?.takeIf { it.isNotBlank() }
 
@@ -54,6 +56,9 @@ android {
         targetSdk = 37
         versionCode = buildNumber
         versionName = "2.0.$buildNumber"
+        // Clé Numista par défaut (NUMISTA_API_KEY, builds locaux) : évite de la saisir ; lisible dans l'APK, qui ne
+        // doit donc pas être distribué. Vide en CI (le workflow ne la fournit pas). Une clé saisie dans Réglages prime.
+        buildConfigField("String", "NUMISTA_API_KEY", "\"" + env("NUMISTA_API_KEY").orEmpty().replace("\\", "").replace("\"", "") + "\"")
     }
 
     signingConfigs {
@@ -89,6 +94,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     // Tests Robolectric (vraie base SQLite sur la JVM, catalogue lu dans les assets) : ressources de l'appli requises.

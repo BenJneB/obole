@@ -300,3 +300,39 @@ photo         id, item_id, side, path, thumb_path
   C1/C2 : ordre Eurik ≠ export Excel (Allemagne) → rattachés seulement si les quantités possédées ne laissent qu'un
   choix (ou si aucun choix ne change rien). Essai sur l'appli dev avec ma vraie sauvegarde : 202 « à placer »
   rangés, 76 lettres ajoutées, 11 lignes non reprises (DE 2015 C1/C2 avec ateliers, MT 2017 variété « F »).
+- Import fait dans l'appli signée (2.0.11) le 2026-12-15. **À compléter à la main** (pièces déjà dans la
+  collection, sans lettre d'atelier ; Eurik ne dit pas quel numéro correspond à quelle pièce) :
+  - **DE 2015** (2 × 4 exemplaires) — « 25e Anniversaire de la réunification Allemande » et « Eglise Saint-Paul
+    de Francfort (Hesse) » ; Eurik : C1 = D, F, G, J ; C2 = A, D, F, J. Voir dans Eurik laquelle est C1.
+  - **DE 2020** (2 × 1) — « 50ème anniversaire de la génuflexion de Varsovie » et « Palais de Sanssouci à
+    Potsdam » ; Eurik : C1 = F, C2 = D.
+  - **MT 2017 C1F** — « Haġar Qim » : le « F » est la variété « F dans une étoile », déjà possédée telle quelle
+    (variété). Rien à faire.
+  - Correction à la main : Commémo → fiche de la pièce → retirer un exemplaire « sans lettre », ajouter la lettre
+    (une fois par lettre). Réimporter le .db ne résout rien (mêmes lignes listées, rien n'est changé pour elles).
+  - Piste si ça revient : dans l'aperçu d'import, laisser choisir quelle pièce est C1 / C2 pour une année ambiguë
+    (EurikDbImporter.plan, bloc « Numéros C1, C2… »), au lieu de la correction à la main.
+
+## 8 nonies. Phase A7 — synchro Numista (en cours, 2026-12-15)
+- Réglages → « Synchro Numista » : **Comparer** (jeton OAuth `client_credentials` + lecture de ma collection Numista,
+  et la première fois une requête par commémo possédée pour lire ses millésimes, gardés en cache), puis aperçu :
+  à envoyer, déjà sur Numista, seulement sur Numista (jamais retirés), sans fiche Numista. Envoi **ligne par ligne**
+  (« Envoyer ») ou **Tout envoyer** après confirmation ; une requête POST par fiche × millésime × état.
+- Ajout seulement : par fiche et millésime, seuls les exemplaires en plus de ceux déjà sur Numista partent ; relancer
+  après un envoi complet ne donne plus rien. Envoi bloqué si la liste Numista paraît incomplète ou illisible (pas de
+  doublons).
+- Millésime : celui de l'atelier de l'exemplaire, sinon celui de la pièce ; commémo : celui de son année (et de sa
+  lettre si Numista distingue les ateliers). Lettre inconnue alors que Numista a plusieurs ateliers → envoyée sans
+  millésime (comptées à part dans l'aperçu). État : FDC → unc, SUP → xf, TTB → vf, TB → f, B → vg.
+- Commémos sans fiche Numista au catalogue (14 lignes chez moi, 17 pièces, dont DE 2013 Maulbronn, FR 2014
+  Débarquement…) : bouton « Relier » → recherche Numista → fiche gardée (`numista_links`, par clé du catalogue,
+  incluse dans la sauvegarde ZIP). Base v5 (`numista_links`, `numista_issues`).
+- Choix du millésime parmi ceux de Numista (commémos, et pièces courantes sans lettre ou à lettre inconnue du
+  catalogue) : frappes hors circulation écartées (BE, BU, coincard, blister, coffret), puis, sans lettre, celui sans
+  lettre (2 € GR 2002 sans lettre = Athènes, que le catalogue A1 n'a pas gardé). Comparaison réelle le 2026-12-15
+  (appli dev, 188 requêtes au total) : lecture de ma collection Numista OK (vide), 387 exemplaires en 377 envois,
+  16 sans millésime (DE 2015/2020 sans lettre, ES 2009 étoiles, FR 2015/2017 que Numista ne liste qu'en BU/BE…),
+  18 sans fiche.
+- **Reste à faire par moi** : saisir ma clé, Comparer, envoyer **une seule** pièce, la vérifier sur numista.com
+  (fiche, année, atelier, état), puis Tout envoyer et Comparer à nouveau (critère : 0 erreur, puis rien à envoyer).
+  Le format exact de la collection Numista (lecture / ajout) n'a jamais été vu en vrai : premier essai = test.

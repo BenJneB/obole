@@ -14,9 +14,16 @@ import kotlinx.coroutines.flow.map
 /** Fichier datastore/secrets.preferences_pb : exclu de la sauvegarde Android (backup_rules, data_extraction_rules). */
 val Context.secretsDataStore: DataStore<Preferences> by preferencesDataStore(name = "secrets")
 
-/** Clé de l'API Numista, saisie dans Réglages ; jamais sauvegardée ni exportée. */
-class Secrets(private val store: DataStore<Preferences>) {
-    val numistaKey: Flow<String?> = store.data.map { it[NUMISTA_KEY] }.distinctUntilChanged()
+/**
+ * Clé de l'API Numista, saisie dans Réglages ; jamais sauvegardée ni exportée. À défaut, [defaultKey] : clé fournie
+ * au build local (BuildConfig.NUMISTA_API_KEY), vide sinon.
+ */
+class Secrets(private val store: DataStore<Preferences>, private val defaultKey: String = "") {
+    /** Clé saisie dans Réglages seulement (bouton « Retirer »). */
+    val storedNumistaKey: Flow<String?> = store.data.map { it[NUMISTA_KEY] }.distinctUntilChanged()
+
+    /** Clé utilisée : celle saisie, sinon celle du build. */
+    val numistaKey: Flow<String?> = storedNumistaKey.map { it ?: defaultKey.takeIf(String::isNotBlank) }
 
     suspend fun numistaKeyNow(): String? = numistaKey.first()
 

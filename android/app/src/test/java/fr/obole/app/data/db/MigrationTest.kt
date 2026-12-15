@@ -117,6 +117,18 @@ class MigrationTest {
         assertEquals(2, types.byYear)
     }
 
+    @Test
+    fun `version 4 - collection gardee, tables de synchro Numista vides`() = runBlocking {
+        createDatabase(4) {
+            it.execSQL("INSERT INTO items (quantity, objectType, numistaId, createdAt, updatedAt) VALUES (2, 'banknote', 42, 1, 1)")
+        }
+        val db = open()
+        assertEquals(42L, db.collectionDao().all().single().numistaId)
+        assertEquals(emptyList<NumistaLinkEntity>(), db.numistaDao().links())
+        assertEquals(emptyList<NumistaIssuesEntity>(), db.numistaDao().issues(listOf(1L)))
+        assertEquals(2, db.numistaDao().syncRows().single().quantity)
+    }
+
     private companion object {
         const val DB = "migration-test.db"
     }

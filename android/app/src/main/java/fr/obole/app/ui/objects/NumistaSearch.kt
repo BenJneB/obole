@@ -157,7 +157,7 @@ fun NumistaSearch(objectType: String, onPick: (ObjectDraft) -> Unit, onOpen: (Lo
 }
 
 @Composable
-private fun ResultRow(type: NumistaType, onClick: () -> Unit) {
+internal fun ResultRow(type: NumistaType, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         AsyncImage(
             model = type.obverseThumbnail,

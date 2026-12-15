@@ -24,6 +24,7 @@ import fr.obole.app.data.objects.ObjectRepository
 import fr.obole.app.data.objects.PhotoStore
 import java.time.YearMonth
 import fr.obole.app.data.db.OboleDatabase
+import fr.obole.app.data.eurik.EurikDbImporter
 import fr.obole.app.data.eurik.EurikImporter
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
@@ -71,6 +72,7 @@ class AppContainer(context: Context) {
     val settings = AppSettings(context.settingsDataStore)
     val collection = CollectionRepository(database, settings.includeVariants)
     val eurikImporter = EurikImporter(database, collection)
+    val eurikDbImporter = EurikDbImporter(database, collection)
     val secrets = Secrets(context.secretsDataStore)
     val photos = PhotoStore(context.filesDir, context.cacheDir)
     val objects = ObjectRepository(database, photos)

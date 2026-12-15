@@ -293,3 +293,10 @@ photo         id, item_id, side, path, thumb_path
   champ par champ, clés du catalogue au lieu des id) et photo identique octet pour octet.
 - Constaté : à la réinstallation, Android remet de lui-même une ancienne copie de la base (sauvegarde Android
   automatique, ici en v3 et vide), migrée au lancement ; la restauration ZIP la remplace ensuite entièrement.
+- Ajout (2026-12-15) : import d'une **sauvegarde Eurik `.db`** (même bouton « Importer depuis Eurik »). Table
+  `MyCollection`, code `PPAAAAVVV` + type R/C/S + numéro + lettre d'atelier (`-` = sans lettre) : années et ateliers
+  réels. Complète la collection jusqu'aux quantités Eurik (lettre donnée à un exemplaire sans lettre, puis exemplaire
+  « à placer » rangé, puis ajout) ; marque les clés `eurik_import` pour qu'un import Excel ultérieur ne double rien.
+  C1/C2 : ordre Eurik ≠ export Excel (Allemagne) → rattachés seulement si les quantités possédées ne laissent qu'un
+  choix (ou si aucun choix ne change rien). Essai sur l'appli dev avec ma vraie sauvegarde : 202 « à placer »
+  rangés, 76 lettres ajoutées, 11 lignes non reprises (DE 2015 C1/C2 avec ateliers, MT 2017 variété « F »).

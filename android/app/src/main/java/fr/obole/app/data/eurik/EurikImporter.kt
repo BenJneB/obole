@@ -8,6 +8,11 @@ import fr.obole.app.data.db.EurikImportEntity
 import fr.obole.app.data.db.OboleDatabase
 import fr.obole.app.data.db.typeKey
 
+/** Clés de `eurik_import` (quantité déjà importée), communes aux imports Excel et sauvegarde .db. */
+internal fun regularImportKey(typeKey: String) = "R:$typeKey"
+
+internal fun commemorativeImportKey(coinKey: String) = "C:$coinKey"
+
 /** Où va une ligne Eurik : une commémorative du catalogue, ou les exemplaires sans année d'un type de pièce courante. */
 sealed interface ImportTarget {
     data class Coin(val coinId: Long) : ImportTarget
@@ -96,7 +101,7 @@ class EurikImporter(
                 if (row.quantity > 0) unknown += label
                 continue
             }
-            val key = "C:${coin.key}"
+            val key = commemorativeImportKey(coin.key)
             changes += ImportChange(key, label, ImportTarget.Coin(coin.id), previous[key] ?: 0, row.quantity)
         }
     }
@@ -118,7 +123,7 @@ class EurikImporter(
             }
             for ((cents, quantity) in row.quantities) {
                 val type = typeKey(match.key, cents)
-                val key = "R:$type"
+                val key = regularImportKey(type)
                 changes += ImportChange(key, "$label ${centsLabel(cents)}", ImportTarget.WithoutYear(type), previous[key] ?: 0, quantity)
             }
         }

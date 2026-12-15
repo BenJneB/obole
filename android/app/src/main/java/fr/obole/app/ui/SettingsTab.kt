@@ -38,7 +38,7 @@ import fr.obole.app.currentMonth
 import fr.obole.app.ui.stats.StatsScreen
 import kotlinx.coroutines.launch
 
-/** Onglet Réglages : statistiques, variétés, clé Numista, import Eurik, version. */
+/** Onglet Réglages : statistiques, variétés, clé Numista, export et sauvegarde, import Eurik, version. */
 @Composable
 fun SettingsTab() {
     var stats by rememberSaveable { mutableStateOf(false) }
@@ -62,9 +62,10 @@ fun SettingsTab() {
         HorizontalDivider()
         NumistaKeySetting()
         HorizontalDivider()
+        BackupView()
+        HorizontalDivider()
         EurikImportView()
         HorizontalDivider()
-        Text(stringResource(R.string.placeholder_settings), color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(stringResource(R.string.version, version), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

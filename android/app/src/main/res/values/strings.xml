@@ -12,7 +12,6 @@
     <string name="title_banknotes">Billets</string>
     <string name="title_settings">Réglages</string>
     <string name="catalog_loading">Chargement du catalogue…</string>
-    <string name="placeholder_settings">Export et sauvegarde arrivent en phase A6.</string>
     <string name="import_title">Importer depuis Eurik</string>
     <string name="import_help">Dans Eurik, exporte la monnaie courante et les commémoratives (fichiers RegCoins_….xls et CommCoins_….xls), puis choisis-les ici. Un aperçu s\'affiche avant d\'importer ; réimporter n\'ajoute que les hausses et ne retire jamais rien.</string>
     <string name="import_choose">Choisir les fichiers</string>
@@ -174,4 +173,31 @@
     <string name="stats_value">Valeur estimée : %1$s €</string>
     <string name="stats_value_total">Valeur estimée (autres pièces et billets) : %1$s €</string>
     <string name="stats_countries">Pays les plus représentés (autres pièces et billets)</string>
+    <!-- Export et sauvegarde (A6) -->
+    <string name="backup_title">Export et sauvegarde</string>
+    <string name="backup_never">Aucune sauvegarde pour l\'instant.</string>
+    <plurals name="backup_last">
+        <item quantity="one">Dernière sauvegarde : il y a %1$d jour.</item>
+        <item quantity="many">Dernière sauvegarde : il y a %1$d de jours.</item>
+        <item quantity="other">Dernière sauvegarde : il y a %1$d jours.</item>
+    </plurals>
+    <string name="backup_today">Dernière sauvegarde : aujourd\'hui.</string>
+    <string name="backup_reminder">Pense à en faire une.</string>
+    <string name="backup_zip">Sauvegarde complète (ZIP)</string>
+    <string name="export_csv">Export CSV (Excel)</string>
+    <string name="export_json">Export JSON</string>
+    <string name="restore">Restaurer…</string>
+    <string name="backup_help">La sauvegarde ZIP contient toute ta collection, tes photos et tes réglages (pas la clé Numista) : garde-la sur Drive ou un PC. Les exports CSV et JSON servent à lire ta collection ailleurs, pas à la restaurer.</string>
+    <string name="export_done">Export enregistré.</string>
+    <plurals name="backup_done">
+        <item quantity="one">Sauvegarde enregistrée (%1$d photo).</item>
+        <item quantity="many">Sauvegarde enregistrée (%1$d de photos).</item>
+        <item quantity="other">Sauvegarde enregistrée (%1$d photos).</item>
+    </plurals>
+    <string name="restore_title">Restaurer cette sauvegarde ?</string>
+    <string name="restore_summary">Sauvegarde du %1$s. Fiches : %2$d · exemplaires : %3$d · photos : %4$d.</string>
+    <string name="restore_unknown">Lignes concernant des pièces absentes du catalogue de cette version : %1$d. Elles ne seront pas restaurées : mets d\'abord l\'appli à jour.</string>
+    <string name="restore_warning">Ta collection actuelle sera entièrement remplacée.</string>
+    <string name="restore_confirm">Remplacer</string>
+    <string name="restore_done">Restauré. Fiches : %1$d · photos : %2$d.</string>
 </resources>

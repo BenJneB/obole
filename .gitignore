@@ -25,6 +25,9 @@ __pycache__/
 htmlcov/
 *.egg-info/
 
+# --- Node (au cas où un outil JavaScript revient ; la PWA de la v1 a été retirée) -----------
+node_modules/
+
 # --- IDE / système -------------------------------------------------------------------
 .idea/
 .vscode/

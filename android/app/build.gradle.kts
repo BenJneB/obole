@@ -20,9 +20,7 @@ fun env(name: String): String? =
     (providers.environmentVariable(name).orNull ?: dotEnv[name])?.takeIf { it.isNotBlank() }
 
 // Signature stable des APK distribués : fournie par GitHub Actions (secrets du dépôt, voir android/README.md)
-// ou, en local, par des variables du même nom (environnement ou .env). Sans elle, l'APK release est signé avec la
-// clé de debug : il s'installe, mais ne pourra pas être mis à jour par un APK signé avec la vraie clé.
-// Chemin relatif : lu depuis android/app/.
+// ou, en local, par des variables du même nom (environnement ou .env). Chemin relatif : lu depuis android/app/.
 val keystorePath = env("ANDROID_KEYSTORE_FILE")
 val keystore = keystorePath?.let { file(it) }?.takeIf { it.isFile }
 val storePass = env("ANDROID_KEYSTORE_PASSWORD")
@@ -30,13 +28,28 @@ val alias = env("ANDROID_KEY_ALIAS")
 val keyPass = env("ANDROID_KEY_PASSWORD")
 // Les quatre valeurs ou rien : une clé sans mot de passe ferait échouer assembleRelease.
 val signingComplete = keystore != null && storePass != null && alias != null && keyPass != null
-when {
-    keystorePath != null && keystore == null ->
-        logger.warn("Keystore introuvable (${file(keystorePath)}) : APK release signé avec la clé de debug.")
-    keystorePath == null && (storePass != null || alias != null || keyPass != null) ->
-        logger.warn("ANDROID_KEYSTORE_FILE manquant : APK release signé avec la clé de debug.")
-    keystore != null && !signingComplete ->
-        logger.warn("Signature incomplète (mot de passe ou alias manquant) : APK release signé avec la clé de debug.")
+val signingProblem = when {
+    signingComplete -> null
+    keystorePath == null -> "ANDROID_KEYSTORE_FILE absent (ni variable d'environnement, ni .env)"
+    keystore == null -> "keystore introuvable (${file(keystorePath)})"
+    else -> "signature incomplète (mot de passe ou alias manquant)"
+}
+// Sans la vraie clé, un APK release serait signé avec la clé de debug : il ne s'installe pas par-dessus l'appli
+// publiée (il faudrait la désinstaller, donc perdre ses données). Le build release échoue donc avant de commencer,
+// sauf avec OBOLE_RELEASE_DEBUG_SIGNING=true (CI sans secrets : APK d'essai, jamais publié en Release).
+val debugSignedReleaseAllowed = env("OBOLE_RELEASE_DEBUG_SIGNING") == "true"
+if (signingProblem != null) {
+    if (debugSignedReleaseAllowed) {
+        logger.warn("$signingProblem : APK release signé avec la clé de debug (OBOLE_RELEASE_DEBUG_SIGNING=true).")
+    } else {
+        val message = "APK release impossible : $signingProblem. Renseigne les variables ANDROID_KEYSTORE_* " +
+            "(android/.env, voir android/.env.example) ou utilise le build debug (installDebug)."
+        gradle.taskGraph.whenReady {
+            if (allTasks.any { it.project == project && it.name in setOf("packageRelease", "signReleaseBundle") }) {
+                throw GradleException(message)
+            }
+        }
+    }
 }
 
 // Numéro de version : numéro du passage GitHub Actions, pour que chaque APK s'installe par-dessus le précédent.
@@ -56,9 +69,8 @@ android {
         targetSdk = 37
         versionCode = buildNumber
         versionName = "2.0.$buildNumber"
-        // Clé Numista par défaut (NUMISTA_API_KEY, builds locaux) : évite de la saisir ; lisible dans l'APK, qui ne
-        // doit donc pas être distribué. Vide en CI (le workflow ne la fournit pas). Une clé saisie dans Réglages prime.
-        buildConfigField("String", "NUMISTA_API_KEY", "\"" + env("NUMISTA_API_KEY").orEmpty().replace("\\", "").replace("\"", "") + "\"")
+        // Clé Numista par défaut : vide, sauf dans le build debug (voir plus bas). Une clé saisie dans Réglages prime.
+        buildConfigField("String", "NUMISTA_API_KEY", "\"\"")
     }
 
     signingConfigs {
@@ -77,6 +89,9 @@ android {
         // cohabiter avec l'APK release signé par la CI.
         debug {
             applicationIdSuffix = ".debug"
+            // Clé Numista du .env local (NUMISTA_API_KEY) : évite de la saisir dans « Obole dev ». Lisible dans l'APK :
+            // seulement dans le build debug, jamais dans un APK release qui pourrait circuler.
+            buildConfigField("String", "NUMISTA_API_KEY", "\"" + env("NUMISTA_API_KEY").orEmpty().replace("\\", "").replace("\"", "") + "\"")
             versionNameSuffix = "-dev"
         }
         release {

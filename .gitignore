@@ -25,12 +25,8 @@ __pycache__/
 htmlcov/
 *.egg-info/
 
-# --- Node / frontend ----------------------------------------------------------------
+# --- Node (au cas où un outil JavaScript revient ; la PWA de la v1 a été retirée) -----------
 node_modules/
-frontend/dist/
-frontend/dev-dist/
-*.tsbuildinfo
-npm-debug.log*
 
 # --- IDE / système -------------------------------------------------------------------
 .idea/

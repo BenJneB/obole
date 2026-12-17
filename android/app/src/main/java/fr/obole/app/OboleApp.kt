@@ -48,7 +48,8 @@ class OboleApp : Application(), SingletonImageLoader.Factory {
 
     /**
      * Vignettes Numista : gardées dans un cache disque dédié (hors sauvegarde Android), relues sans réseau une fois
-     * téléchargées. 750 commémos ≈ 10 Mo ; la limite laisse de la place aux pièces courantes et aux autres objets.
+     * téléchargées. 750 commémos ≈ 10 Mo ; la limite laisse de la place aux pièces courantes, aux autres objets et
+     * aux photos originales ouvertes en grand dans les panneaux (~0,5 Mo chacune).
      */
     override fun newImageLoader(context: PlatformContext): ImageLoader = ImageLoader.Builder(context)
         .components { add(OkHttpNetworkFetcherFactory(callFactory = { container.httpClient })) }

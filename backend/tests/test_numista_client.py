@@ -10,7 +10,14 @@ from sqlmodel import Session
 
 from app.db import init_db, make_engine
 from app.models import ApiUsage
-from app.services.numista import QUOTA_SAFETY_MARGIN, NumistaClient, NumistaError, NumistaNotFound, QuotaError
+from app.services.numista import (
+    QUOTA_SAFETY_MARGIN,
+    NumistaClient,
+    NumistaError,
+    NumistaNotFound,
+    QuotaError,
+    RequestLimitReached,
+)
 
 from .conftest import NUMISTA_URL
 
@@ -122,3 +129,17 @@ def test_type_issues_list_response_is_cached(numista_client, fake_numista):
     assert run(numista_client.type_issues(112, lang="fr")) == issues
     assert fake_numista.paths() == ["/types/112/issues"]  # 2e appel : depuis le cache
     assert numista_client.used_this_month() == 1
+
+
+def test_request_limit_blocks_network_not_cache(engine, fake_numista):
+    """--max-requests 0 du script catalogue : le cache répond, le réseau est refusé avant l'envoi."""
+    warm = NumistaClient("test-key", NUMISTA_URL, engine, transport=fake_numista.transport)
+    run(warm.get_type(1))
+    limited = NumistaClient(
+        "test-key", NUMISTA_URL, engine, transport=fake_numista.transport, max_network_requests=0
+    )
+    assert run(limited.get_type(1))["id"] == 1
+    with pytest.raises(RequestLimitReached):
+        run(limited.get_type(2))
+    assert len(fake_numista.requests) == 1
+    assert limited.used_this_month() == 1  # le refus ne compte pas dans le quota

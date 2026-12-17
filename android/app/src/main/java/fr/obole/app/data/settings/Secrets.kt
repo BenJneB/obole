@@ -16,7 +16,7 @@ val Context.secretsDataStore: DataStore<Preferences> by preferencesDataStore(nam
 
 /**
  * Clé de l'API Numista, saisie dans Réglages ; jamais sauvegardée ni exportée. À défaut, [defaultKey] : clé fournie
- * au build local (BuildConfig.NUMISTA_API_KEY), vide sinon.
+ * au build debug local (BuildConfig.NUMISTA_API_KEY), vide en release.
  */
 class Secrets(private val store: DataStore<Preferences>, private val defaultKey: String = "") {
     /** Clé saisie dans Réglages seulement (bouton « Retirer »). */

@@ -1,0 +1,44 @@
+# Outil catalogue (Python, backend/ + scripts/) : ruff + pytest, sur les pull requests qui le modifient.
+# Les tests simulent Numista : ni réseau, ni clé API nécessaires. Ubuntu seul : l'outil tourne sur le PC de dev.
+name: Outil catalogue
+
+on:
+  pull_request:
+    paths:
+      - backend/**
+      - scripts/**
+      - .github/workflows/catalogue.yml
+  workflow_dispatch:
+
+concurrency:
+  group: catalogue-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    name: Ruff + pytest
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Installer uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+
+      - name: Installer Python et les dépendances (versions figées par uv.lock)
+        run: uv sync --locked
+
+      - name: Ruff
+        run: uv run ruff check . ../scripts
+
+      - name: Pytest
+        run: uv run pytest

@@ -40,6 +40,7 @@ import fr.obole.app.data.db.CoinEntity
 import fr.obole.app.data.db.Condition
 import fr.obole.app.data.db.typeKey
 import fr.obole.app.data.centsLabel
+import fr.obole.app.ui.CoinFaces
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 
@@ -89,6 +90,7 @@ fun CoinSheet(coinId: Long, onDismiss: () -> Unit) {
                 style = MaterialTheme.typography.titleLarge,
             )
             coin.title?.let { Text(it, style = MaterialTheme.typography.titleSmall) }
+            CoinFaces(coin.obverseThumb, coin.reverseThumb)
             val details = listOfNotNull(
                 current.seriesLabel.ifEmpty { null },
                 stringResource(R.string.sets_only).takeIf { coin.setsOnly },

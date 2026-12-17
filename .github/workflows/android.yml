@@ -143,6 +143,8 @@ jobs:
             echo "presente=true" >> "$GITHUB_OUTPUT"
           else
             echo "::warning::Secrets de signature absents ou incomplets : APK signé avec une clé de debug, pas de Release (voir android/README.md)."
+            # Gradle refuse sinon de construire un APK release signé avec la clé de debug
+            echo "OBOLE_RELEASE_DEBUG_SIGNING=true" >> "$GITHUB_ENV"
           fi
 
       - name: APK release

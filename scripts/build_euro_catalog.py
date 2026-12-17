@@ -5,6 +5,7 @@ Lancer depuis la racine du dépôt :
   uv run --project backend python scripts/build_euro_catalog.py
   uv run --project backend python scripts/build_euro_catalog.py --no-numista      # Eurik seul, 0 requête
   uv run --project backend python scripts/build_euro_catalog.py --max-requests 300
+  uv run --project backend python scripts/build_euro_catalog.py --max-requests 0     # cache seul, 0 requête
 
 Entrées : les exports Eurik les plus récents de data/eurik/ (RegCoins_*.xls, CommCoins_*.xls).
 Sorties :
@@ -43,26 +44,22 @@ CATALOG_PATH = REPO_ROOT / "android" / "app" / "src" / "main" / "assets" / "euro
 PAGE_SIZE = 100  # maximum de l'API
 
 
-class BudgetExceeded(RuntimeError):
-    pass
+def shown(path: Path) -> Path:
+    """Chemin à afficher : relatif à la racine du dépôt s'il y est (--out peut en sortir)."""
+    path = path.resolve()
+    return path.relative_to(REPO_ROOT) if path.is_relative_to(REPO_ROOT) else path
 
 
 class ClientSource:
-    """Données Numista pour app.catalog, via le client du projet (cache + quota), avec un plafond."""
+    """Données Numista pour app.catalog, via le client du projet (cache, quota et plafond de requêtes)."""
 
-    def __init__(self, client: NumistaClient, max_requests: int):
+    def __init__(self, client: NumistaClient):
         self.client = client
-        self.max_requests = max_requests
-
-    def _check_budget(self) -> None:
-        if self.client.network_requests >= self.max_requests:
-            raise BudgetExceeded(f"plafond de {self.max_requests} requêtes atteint")
 
     async def types(self, issuer: str) -> list[dict]:
         found: list[dict] = []
         page = 1
         while True:
-            self._check_budget()
             data = await self.client.search_types(
                 issuer=issuer,
                 object_type=OBJECT_TYPE_COINS,
@@ -79,7 +76,6 @@ class ClientSource:
         return found
 
     async def issues(self, type_id: int) -> list[dict]:
-        self._check_budget()
         try:
             return await self.client.type_issues(type_id, lang="fr")
         except NumistaNotFound:
@@ -113,7 +109,8 @@ async def main() -> int:
         "--no-numista", action="store_true", help="catalogue tiré d'Eurik seul (années de repli)"
     )
     parser.add_argument(
-        "--max-requests", type=int, default=900, help="plafond de requêtes Numista (défaut 900)"
+        "--max-requests", type=int, default=900,
+        help="plafond de requêtes Numista envoyées (défaut 900 ; 0 = cache seul)",
     )
     args = parser.parse_args()
 
@@ -140,14 +137,16 @@ async def main() -> int:
             settings.numista_base_url,
             engine,
             settings.numista_monthly_quota,
+            # Vérifié avant chaque envoi réseau seulement : avec 0, reconstruction depuis le cache
+            max_network_requests=args.max_requests,
         )
         print(f"Numista : {client.used_this_month()}/{client.monthly_quota} requêtes ce mois-ci au départ")
-        source = ClientSource(client, args.max_requests)
+        source = ClientSource(client)
 
     try:
         previous = json.loads(args.out.read_text(encoding="utf-8"))["coins"] if args.out.is_file() else []
         catalog, report = await build_catalog(export, source, date.today(), previous)
-    except (BudgetExceeded, NumistaError) as exc:
+    except NumistaError as exc:
         done = client.network_requests if client else 0
         print(
             f"\nArrêt : {exc} ({done} requêtes envoyées). Relancer plus tard : le cache reprend où on en est."
@@ -162,7 +161,7 @@ async def main() -> int:
 
     regular = [c for c in catalog["coins"] if c["kind"] == "regular"]
     commemorative = [c for c in catalog["coins"] if c["kind"] == "commemorative"]
-    print(f"\nCatalogue {catalog['version']} -> {args.out.relative_to(REPO_ROOT)}")
+    print(f"\nCatalogue {catalog['version']} -> {shown(args.out)}")
     print(
         f"  {len(catalog['series'])} séries, {len(regular)} cases courantes "
         f"({sum(bool(c['mints']) for c in regular)} avec ateliers, "
@@ -171,7 +170,7 @@ async def main() -> int:
         f"({sum(c['numista_type_id'] is not None for c in commemorative)} reliées à Numista)"
     )
     print(
-        f"  Rapport : {report_path.relative_to(REPO_ROOT)} — {len(report.fallback_cells)} cases de repli, "
+        f"  Rapport : {shown(report_path)} — {len(report.fallback_cells)} cases de repli, "
         f"{len(report.absent_years)} années non émises retirées, "
         f"{len(report.ambiguous)} incertitudes, {len(report.unmatched_commemoratives)} commémos non reliées"
     )

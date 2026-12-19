@@ -24,6 +24,7 @@ import okhttp3.ResponseBody.Companion.toResponseBody
 import okio.Buffer
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
@@ -189,6 +190,14 @@ class NumistaSyncTest {
         assertEquals(null, pickIssue(frOnlySets, 2015, null)) // pas de frappe courante sur Numista
         val mt = listOf(issue(9901, 2008, "F", "\"F\" dans l'étoile à 6h."), issue(133924, 2008, "F", "BU - \"F\" dans l'étoile à 6h."))
         assertEquals(9901L, pickIssue(mt, 2008, null))
+    }
+
+    @Test
+    fun `frappes hors circulation - meme regle que le catalogue PC`() {
+        listOf("Brillant Universel", "BU Uniquement", "Coffret UNC", "(en) UNC set", "en set uniquement", "Holland coincard", "UNC - Blister Maastricht")
+            .forEach { assertTrue(it, isSpecialIssue(it)) }
+        listOf(null, "", "(en) Type B", "(en) Circulation", "Dont 10 000 en set FDC", "Les 6 000 séries de pièces circulantes correspondent aux 2 000 starterkits + 4 000 séries hors coffrets.")
+            .forEach { assertFalse(it.toString(), isSpecialIssue(it)) }
     }
 
     @Test

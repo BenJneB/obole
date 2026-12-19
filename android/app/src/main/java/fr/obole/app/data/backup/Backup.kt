@@ -122,7 +122,7 @@ class Backup(
     suspend fun write(out: OutputStream, settings: BackupSettings, appVersion: String): Int = withContext(Dispatchers.IO) {
         // Lecture dans une transaction : un instantané cohérent même si j'ajoute une pièce pendant ce temps
         val backup = db.withTransaction {
-            val coinKeys = dao.coinIds().associate { it.id to it.key }
+            val coinKeys = db.catalogDao().coinIds().associate { it.id to it.key }
             BackupJson(
                 format = FORMAT,
                 createdAt = now(),
@@ -163,7 +163,7 @@ class Backup(
             }
         }
         val parsed = backup ?: throw BackupException("Ce fichier n'est pas une sauvegarde Obole (backup.json absent).")
-        val known = dao.coinIds().mapTo(HashSet()) { it.key }
+        val known = db.catalogDao().coinIds().mapTo(HashSet()) { it.key }
         val unknown = parsed.items.count { it.euroCoinKey != null && it.euroCoinKey !in known } +
             parsed.coinNotes.count { it.coinKey !in known }
         RestorePlan(parsed, parsed.items.sumOf { it.quantity }, photoFiles, unknown)
@@ -192,7 +192,7 @@ class Backup(
         val parsed = backup ?: throw BackupException("Ce fichier n'est pas une sauvegarde Obole (backup.json absent).")
         val previousPaths = db.objectDao().photoPaths()
         db.withTransaction {
-            val ids = dao.coinIds().associate { it.key to it.id }
+            val ids = db.catalogDao().coinIds().associate { it.key to it.id }
             val items = parsed.items.mapNotNull { item ->
                 val coinId = item.euroCoinKey?.let { ids[it] ?: return@mapNotNull null }
                 item.toEntity(coinId)

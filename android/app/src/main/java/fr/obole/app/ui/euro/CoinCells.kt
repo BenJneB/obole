@@ -30,13 +30,12 @@ import fr.obole.app.data.db.SeriesEntity
 import fr.obole.app.ui.theme.Gold
 import fr.obole.app.ui.theme.GoldText
 
-/** Barre du haut d'une page de l'onglet Euro : retour, drapeau et nom du pays, action à droite. */
+/** Barre du haut d'une page de l'onglet Euro : retour, drapeau et nom du pays. */
 @Composable
-fun CountryTitleBar(country: String, name: String, backLabel: String, onBack: () -> Unit, trailing: @Composable RowScope.() -> Unit = {}) {
+fun CountryTitleBar(country: String, name: String, backLabel: String, onBack: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         TextButton(onClick = onBack) { Text(backLabel) }
         Text("${flag(country)} $name", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-        trailing()
     }
 }
 

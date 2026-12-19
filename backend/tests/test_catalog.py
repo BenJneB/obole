@@ -10,13 +10,16 @@ import pytest
 import xlwt
 
 from app.catalog import (
+    Report,
+    _match_commemoratives,
     build_catalog,
     denomination_cents,
     dump_catalog,
     euro_types,
+    is_set_only,
 )
-from app.eurik import EurikError, find_exports, is_variant, read_exports
-from app.euro import country_by_name
+from app.eurik import CommemorativeRow, EurikError, find_exports, is_variant, read_exports
+from app.euro import BY_CODE, country_by_name
 
 REG_HEADER = [
     "Pays",
@@ -283,3 +286,95 @@ def test_commemorative_keys_survive_title_fix(eurik_dir, tmp_path):
     keys = {c["title"]: c["key"] for c in rebuilt["coins"] if c["kind"] == "commemorative"}
     assert keys["Château de Neuschwanstein en Bavière"] == old_key
     assert len(report.reused_keys) == 1
+
+
+@pytest.mark.parametrize(
+    ("comment", "expected"),
+    [
+        ("Brillant Universel", True),
+        ("BU Uniquement", True),
+        ("Coffret UNC (Blister Maastricht)", True),
+        ("(en) UNC set", True),
+        ("(en) Type B; In sets only", True),
+        ("Plaquettes UNC distribuée aux habitants de la principauté pour 3,88€", True),
+        ("en set uniquement", True),
+        ("(en) In mini sets", True),
+        ("Holland coincard", True),
+        ("UNC - Blister Maastricht", True),
+        # Une partie seulement en coffret : le reste circule
+        ("Dont 10 000 en set FDC", False),
+        ("Dont 13 000 en set FDC et 2 000 en set BU", False),
+        (
+            "Les 6 000 séries de pièces circulantes correspondent aux 2 000 starterkits"
+            " + 4 000 séries hors coffrets.",
+            False,
+        ),
+        ("", False),
+        ("(en) Type B", False),
+        ("logo sous le manche de l'épée", False),
+        ("(en) Circulation", False),
+        ("(en) Malta Mint, Valletta", False),
+    ],
+)
+def test_is_set_only(comment, expected):
+    assert is_set_only({"comment": comment}) is expected
+
+
+def _commemo(row: int, title: str, series: str = "Normales", country: str = "FR", year: int = 2014):
+    return CommemorativeRow(row, year, BY_CODE[country], series, title, 1)
+
+
+def _numista(type_id: int, title: str, year: int = 2014) -> dict:
+    return {"id": type_id, "title": f"2 euros {title}", "min_year": year, "max_year": year}
+
+
+def _links(rows, types) -> dict[str, int]:
+    matched = _match_commemoratives(rows, types, Report())
+    return {r.title: matched[r.row]["id"] for r in rows if r.row in matched}
+
+
+def test_commemoratives_titre_court_et_jumeaux_colores():
+    # « D-Day » ne prend pas le Sida (titre court) ; normale : type non coloré ; variété colorée : coloré
+    rows = [
+        _commemo(1, "Journée Mondiale contre le Sida"),
+        _commemo(2, "70e Anniversaire du débarquement en Normandie, le 6 juin 1944"),
+        _commemo(3, "Journée Mondiale contre le Sida (Variété: colorée)", series="Colorée"),
+    ]
+    types = [
+        _numista(60800, "D-Day"),
+        _numista(67264, "Sidaction (non colorée)"),
+        _numista(67424, "Sidaction (colorée)"),
+    ]
+    assert _links(rows, types) == {
+        "Journée Mondiale contre le Sida": 67264,
+        "70e Anniversaire du débarquement en Normandie, le 6 juin 1944": 60800,
+        "Journée Mondiale contre le Sida (Variété: colorée)": 67424,
+    }
+
+
+def test_commemoratives_repartition_globale_et_elimination():
+    # « Mariage … Guillaume » ressemble à « Guillaume IV » : il ne le prend pas à la pièce Guillaume IV
+    rows = [
+        _commemo(
+            1, "100 Ans depuis le décès de William IV, Grand Duc du Luxembourg", country="LU", year=2012
+        ),
+        _commemo(
+            2, "Mariage du grand-duc héritier Guillaume et de la comtesse Stéphanie", country="LU", year=2012
+        ),
+        _commemo(3, "10e Anniversaire de l'euro", country="LU", year=2012),
+    ]
+    types = [
+        _numista(28323, "Introduction de l'euro (10 ans)", 2012),
+        _numista(41672, "Mariage princier", 2012),
+        _numista(29640, "Grand-Duc Guillaume IV", 2012),
+    ]
+    links = _links(rows, types)
+    assert links["Mariage du grand-duc héritier Guillaume et de la comtesse Stéphanie"] == 41672
+    assert links["100 Ans depuis le décès de William IV, Grand Duc du Luxembourg"] == 29640
+    # Élimination : titres sans rapport, mais seuls restés libres cette année-là
+    rows = [
+        _commemo(1, "Traité de l'Élysée", country="DE", year=2013),
+        _commemo(2, "Monastère de Maulbronn au pays de Bade", country="DE", year=2013),
+    ]
+    types = [_numista(41786, "Traité de l'Élysée", 2013), _numista(42149, "Bade-Württemberg", 2013)]
+    assert _links(rows, types)["Monastère de Maulbronn au pays de Bade"] == 42149

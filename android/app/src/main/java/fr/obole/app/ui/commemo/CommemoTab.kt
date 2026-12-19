@@ -45,6 +45,8 @@ import fr.obole.app.data.collection.Commemoratives
 import fr.obole.app.data.db.CommemorativeRow
 import fr.obole.app.ui.Choice
 import fr.obole.app.ui.CoinThumb
+import fr.obole.app.ui.Ownership
+import fr.obole.app.ui.OwnershipChips
 import fr.obole.app.ui.Toggle
 import fr.obole.app.ui.euro.CoinSheet
 import fr.obole.app.ui.euro.flag
@@ -58,7 +60,7 @@ private data class Filters(
     val byCountry: Boolean = false,
     val country: String? = null,
     val year: Int? = null,
-    val missingOnly: Boolean = false,
+    val ownership: Ownership = Ownership.All,
     val commonOnly: Boolean = false,
     val variants: Boolean = false,
     val announced: Boolean = true,
@@ -69,16 +71,24 @@ private data class Filters(
     fun shows(row: CommemorativeRow): Boolean =
         (country == null || row.country == country) &&
             (year == null || row.year == year) &&
-            (!missingOnly || row.quantity == 0) &&
+            ownership.keeps(row.quantity) &&
             (!commonOnly || row.common) &&
             (variants || !row.variant) &&
             (announced || !row.announced)
 }
 
 private val FiltersSaver = listSaver<Filters, Any?>(
-    save = { listOf(it.byCountry, it.country, it.year, it.missingOnly, it.commonOnly, it.variants, it.announced) },
+    save = { listOf(it.byCountry, it.country, it.year, it.ownership.name, it.commonOnly, it.variants, it.announced) },
     restore = {
-        Filters(it[0] as Boolean, it[1] as String?, it[2] as Int?, it[3] as Boolean, it[4] as Boolean, it[5] as Boolean, it[6] as Boolean)
+        Filters(
+            byCountry = it[0] as Boolean,
+            country = it[1] as String?,
+            year = it[2] as Int?,
+            ownership = Ownership.valueOf(it[3] as String),
+            commonOnly = it[4] as Boolean,
+            variants = it[5] as Boolean,
+            announced = it[6] as Boolean,
+        )
     },
 )
 
@@ -136,7 +146,7 @@ fun CommemoTab() {
                     FilterChip(selected = filters.byCountry, onClick = { filters = filters.copy(byCountry = true) }, label = { Text(stringResource(R.string.by_country)) })
                     Choice(filters.country, countries, stringResource(R.string.all_countries)) { filters = filters.copy(country = it) }
                     Choice(filters.year, years, stringResource(R.string.all_years)) { filters = filters.copy(year = it) }
-                    Toggle(filters.missingOnly, R.string.missing_only) { filters = filters.copy(missingOnly = it) }
+                    OwnershipChips(filters.ownership) { filters = filters.copy(ownership = it) }
                     Toggle(filters.commonOnly, R.string.common_only) { filters = filters.copy(commonOnly = it) }
                     Toggle(filters.variants, R.string.show_variants) { filters = filters.copy(variants = it) }
                     Toggle(filters.announced, R.string.show_announced) { filters = filters.copy(announced = it) }

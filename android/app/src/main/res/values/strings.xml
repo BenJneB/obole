@@ -17,7 +17,6 @@
     <string name="import_choose">Choisir les fichiers</string>
     <string name="import_working">Lecture…</string>
     <string name="import_apply">Importer</string>
-    <string name="import_cancel">Annuler</string>
     <string name="import_again">Importer d\'autres fichiers</string>
     <string name="import_show">Voir la liste</string>
     <string name="import_hide">Masquer la liste</string>
@@ -95,6 +94,7 @@
     <string name="sort_percent">%</string>
     <string name="back">← Pays</string>
     <string name="missing_only">Manquantes</string>
+    <string name="owned_only">Possédées</string>
     <string name="variant">variété</string>
     <string name="sets_only_short">BU</string>
     <string name="sets_only">Coffrets uniquement</string>
@@ -126,6 +126,11 @@
     <!-- Autres pièces et billets (A5) -->
     <string name="objects_count">Fiches : %1$d · exemplaires : %2$d</string>
     <string name="add">+ Ajouter</string>
+    <string name="numista_image">%1$s · image Numista</string>
+    <string name="section_euro_collector">Euro de collection</string>
+    <string name="section_world">Autres pays</string>
+    <string name="no_euro_collector">Aucune pièce euro de collection pour l\'instant (5 € boson de Higgs, 10 € argent…). « + Ajouter » : recherche Numista ou saisie libre.</string>
+    <string name="numista_hint_euro">ex. 5 euros boson de Higgs</string>
     <string name="no_coins">Aucune autre pièce pour l\'instant. « + Ajouter » : recherche Numista ou saisie libre.</string>
     <string name="no_banknotes">Aucun billet pour l\'instant. « + Ajouter » : recherche Numista ou saisie libre.</string>
     <string name="search_hint">Rechercher (titre, pays, notes, N#…)</string>

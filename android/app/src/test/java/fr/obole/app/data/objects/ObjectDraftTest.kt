@@ -7,6 +7,7 @@ import fr.obole.app.data.numista.NumistaType
 import fr.obole.app.data.numista.NumistaTypeDetail
 import fr.obole.app.data.numista.NumistaValue
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -82,5 +83,36 @@ class ObjectDraftTest {
         assertEquals("N", objectTitle("N", "5", "francs"))
         assertEquals("5 francs", objectTitle(null, "5", "francs"))
         assertNull(objectTitle(" ", null, ""))
+    }
+
+    @Test
+    fun `section Euro de collection, monnaie par defaut si le detail manque`() {
+        val type = NumistaType(id = 5, title = "5 Euros (Boson de Higgs)", issuer = NumistaIssuer("belgique", "Belgique"))
+        assertEquals("Euro", numistaDraft(ObjectType.COIN, type, null, defaultCurrency = "Euro").currency)
+        // La monnaie de la fiche Numista prime
+        val detail = NumistaTypeDetail(id = 5, value = NumistaValue("5 Euros", NumistaCurrency("Euro")))
+        assertEquals("Euro", numistaDraft(ObjectType.COIN, type, detail).currency)
+        assertEquals("", numistaDraft(ObjectType.COIN, type, null).currency)
+    }
+
+    @Test
+    fun `resultats Numista des pays euro en premier, ordre garde sinon`() {
+        val results = listOf(
+            NumistaType(id = 1, issuer = NumistaIssuer("suisse", "Suisse")),
+            NumistaType(id = 2, issuer = NumistaIssuer("belgique", "Belgique")),
+            NumistaType(id = 3),
+            NumistaType(id = 4, issuer = NumistaIssuer("france", "France")),
+        )
+        assertEquals(listOf(2L, 4L, 1L, 3L), euroIssuersFirst(results, setOf("belgique", "france")).map { it.id })
+    }
+
+    @Test
+    fun `fiche euro - pays de la zone euro et frappee depuis 1999`() {
+        val euro = setOf("belgique", "france")
+        assertTrue(isEuroType(NumistaType(id = 1, issuer = NumistaIssuer("belgique", "Belgique"), minYear = 2014), euro))
+        assertTrue(isEuroType(NumistaType(id = 2, issuer = NumistaIssuer("france", "France")), euro))
+        assertFalse(isEuroType(NumistaType(id = 3, issuer = NumistaIssuer("france", "France"), minYear = 1960), euro))
+        assertFalse(isEuroType(NumistaType(id = 4, issuer = NumistaIssuer("suisse", "Suisse"), minYear = 2014), euro))
+        assertFalse(isEuroType(NumistaType(id = 5, minYear = 2014), euro))
     }
 }

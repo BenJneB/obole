@@ -93,8 +93,20 @@ fun issueOf(row: SyncRow, issues: List<NumistaIssue>?): Long? {
 fun needsIssues(row: SyncRow): Boolean =
     row.coinKey != null && row.mintIssue == null && (row.coinKind == CoinEntity.KIND_COMMEMORATIVE || row.hasMints)
 
-/** Frappes hors circulation (coffrets, épreuves, cartes) : même règle que le catalogue PC, plus les présentations. */
-private val SPECIAL_ISSUE = Regex("""belle .preuve|brillant universel|\bbu\b|\bbe\b|proof|fleur de coin|\bfdc\b|blister|coincard|coffret""", RegexOption.IGNORE_CASE)
+/**
+ * Frappe hors circulation d'après son commentaire Numista (BU, BE, coffret ou set, coincard, blister, plaquette) :
+ * même règle que le catalogue PC (`SET_COMMENT` et `PART_IN_SETS` de backend/app/catalog.py), à garder alignées.
+ */
+internal fun isSpecialIssue(comment: String?): Boolean =
+    comment != null && SPECIAL_ISSUE.containsMatchIn(comment) && !PART_IN_SETS.containsMatchIn(comment)
+
+private val SPECIAL_ISSUE = Regex(
+    """belle .preuve|brillant universel|\bbu\b|\bbe\b|proof|fleur de coin|\bfdc\b|\bsets?\b|coffret|coincard|blister|plaquette""",
+    RegexOption.IGNORE_CASE,
+)
+
+/** « Dont 10 000 en set FDC », « … séries hors coffrets » : une partie seulement en coffret, le reste circule. */
+private val PART_IN_SETS = Regex("""^\s*dont\b|hors coffrets?""", RegexOption.IGNORE_CASE)
 
 /**
  * Millésime de l'année [year] (et de la lettre [mark] si connue). S'il en reste plusieurs : on écarte les frappes
@@ -108,7 +120,7 @@ fun pickIssue(issues: List<NumistaIssue>, year: Int, mark: String?): Long? {
     fun narrow(keep: (NumistaIssue) -> Boolean) {
         if (candidates.size > 1) candidates.filter(keep).takeIf { it.isNotEmpty() }?.let { candidates = it }
     }
-    narrow { !SPECIAL_ISSUE.containsMatchIn(it.comment.orEmpty()) }
+    narrow { !isSpecialIssue(it.comment) }
     if (letter == null) narrow { it.mintLetter.isNullOrBlank() }
     return candidates.singleOrNull()?.id
 }
@@ -191,7 +203,9 @@ class NumistaSync(
             val json = try {
                 client.issuesJson(typeId)
             } catch (e: NumistaException.Http) {
-                "[]" // fiche disparue ou sans millésime : envoyée sans millésime
+                // Fiche disparue (404) : envoyée sans millésime. Autre erreur (5xx…) : rien en cache, on réessaiera
+                if (e.code != 404) throw e
+                "[]"
             }
             requests++
             fetched[typeId] = NumistaIssuesEntity(typeId, json, now()).also { dao.putIssues(it) }

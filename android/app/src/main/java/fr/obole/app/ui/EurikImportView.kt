@@ -188,7 +188,7 @@ private fun UnknownLines(@PluralsRes label: Int, lines: List<String>) {
 private fun ApplyOrCancel(enabled: Boolean, onApply: () -> Unit, onCancel: () -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Button(onClick = onApply, enabled = enabled) { Text(stringResource(R.string.import_apply)) }
-        OutlinedButton(onClick = onCancel) { Text(stringResource(R.string.import_cancel)) }
+        OutlinedButton(onClick = onCancel) { Text(stringResource(R.string.cancel)) }
     }
 }
 

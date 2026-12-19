@@ -69,7 +69,7 @@ android {
         targetSdk = 37
         versionCode = buildNumber
         versionName = "2.0.$buildNumber"
-        // Clé Numista par défaut : vide, sauf dans le build debug (voir plus bas). Une clé saisie dans Réglages prime.
+        // Clé Numista par défaut : vide, sauf dans le build release (voir plus bas). Une clé saisie dans Réglages prime.
         buildConfigField("String", "NUMISTA_API_KEY", "\"\"")
     }
 
@@ -89,12 +89,13 @@ android {
         // cohabiter avec l'APK release signé par la CI.
         debug {
             applicationIdSuffix = ".debug"
-            // Clé Numista du .env local (NUMISTA_API_KEY) : évite de la saisir dans « Obole dev ». Lisible dans l'APK :
-            // seulement dans le build debug, jamais dans un APK release qui pourrait circuler.
-            buildConfigField("String", "NUMISTA_API_KEY", "\"" + env("NUMISTA_API_KEY").orEmpty().replace("\\", "").replace("\"", "") + "\"")
             versionNameSuffix = "-dev"
         }
         release {
+            // Clé Numista du .env local (NUMISTA_API_KEY) : l'appli signée construite sur le PC l'a sans la saisir ;
+            // « Obole dev » (debug), jamais. Lisible dans l'APK : un APK release construit en local ne doit pas circuler.
+            // Vide en CI (le workflow ne la fournit pas).
+            buildConfigField("String", "NUMISTA_API_KEY", "\"" + env("NUMISTA_API_KEY").orEmpty().replace("\\", "").replace("\"", "") + "\"")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")

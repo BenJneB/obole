@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -26,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import coil3.compose.AsyncImage
 import fr.obole.app.R
+import fr.obole.app.data.db.ObjectType
 
 /**
  * Les deux faces d'une pièce dans un panneau : vignettes Numista (180 px, cache disque des vignettes). Toucher une
@@ -45,37 +47,54 @@ fun CoinFaces(obverse: String?, reverse: String?, modifier: Modifier = Modifier)
             CoinThumb(url, FACE, stringResource(side), Modifier.clickable { zoomed = url })
         }
     }
-    zoomed?.let { url -> FaceDialog(url) { zoomed = null } }
+    zoomed?.let { url -> ImageZoom(url, round = true, original = originalPhoto(url)) { zoomed = null } }
 }
 
-/** Vignette ronde d'une pièce, fond gris pendant le chargement ou sans réseau. */
+/**
+ * Image Numista ronde (pièces : le cercle retire le fond blanc des JPEG) ou à coins arrondis (billets, rectangulaires,
+ * qu'un cercle couperait). Seul endroit qui en décide.
+ */
+fun roundImage(objectType: String): Boolean = objectType != ObjectType.BANKNOTE
+
+/**
+ * Vignette d'une image Numista (URL) ou d'une de mes photos (fichier), fond gris pendant le chargement ou sans réseau.
+ * [round] : voir [roundImage] ; faux : coins arrondis.
+ */
 @Composable
-fun CoinThumb(url: String?, size: Dp, description: String?, modifier: Modifier = Modifier) {
+fun CoinThumb(
+    model: Any?,
+    size: Dp,
+    description: String?,
+    modifier: Modifier = Modifier,
+    round: Boolean = true,
+    scale: ContentScale = ContentScale.Crop,
+) {
     AsyncImage(
-        model = url,
+        model = model,
         contentDescription = description,
-        contentScale = ContentScale.Crop,
-        modifier = Modifier.size(size).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant).then(modifier),
+        contentScale = scale,
+        modifier = Modifier.size(size).clip(if (round) CircleShape else RoundedCornerShape(6.dp)).background(MaterialTheme.colorScheme.surfaceVariant).then(modifier),
     )
 }
 
+/**
+ * Une image en grand ; la toucher la referme. [round] : découpée en cercle (image Numista d'une pièce), sinon entière
+ * (billet, ou ma photo, pas cadrée sur la pièce). [original] (photo Numista originale) recouvre [model] dès qu'il
+ * arrive ; sans réseau, ou s'il n'existe pas, [model] (déjà en cache) reste.
+ */
 @Composable
-private fun FaceDialog(thumb: String, onDismiss: () -> Unit) {
+fun ImageZoom(model: Any, round: Boolean, original: Any? = null, onDismiss: () -> Unit) {
+    val scale = if (round) ContentScale.Crop else ContentScale.Fit
     Dialog(onDismissRequest = onDismiss) {
-        // Découpée en cercle comme les vignettes : les photos Numista sont des carrés à fond blanc
         Box(
-            Modifier.fillMaxWidth().aspectRatio(1f).clip(CircleShape).clickable(onClick = onDismiss),
+            Modifier.fillMaxWidth().aspectRatio(1f).then(if (round) Modifier.clip(CircleShape) else Modifier)
+                .clickable(onClick = onDismiss),
             contentAlignment = Alignment.Center,
         ) {
-            // La vignette (déjà en cache) s'affiche tout de suite ; l'original la recouvre dès qu'il arrive. Sans
-            // réseau, ou si Numista n'a pas d'original, la vignette reste.
-            AsyncImage(model = thumb, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-            AsyncImage(
-                model = originalPhoto(thumb),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
-            )
+            AsyncImage(model = model, contentDescription = null, contentScale = scale, modifier = Modifier.fillMaxSize())
+            if (original != null) {
+                AsyncImage(model = original, contentDescription = null, contentScale = scale, modifier = Modifier.fillMaxSize())
+            }
         }
     }
 }

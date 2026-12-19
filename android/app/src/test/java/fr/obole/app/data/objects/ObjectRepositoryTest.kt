@@ -131,20 +131,22 @@ class ObjectRepositoryTest {
             """
             {"format":1,"version":"t","countries":[{"code":"DE","name":"Allemagne","numista_issuer":"allemagne","order":0}],
              "series":[{"key":"DE:2002","country":"DE","label":"","year_from":2002,"year_to":2002,"variant":false}],
-             "coins":[{"key":"R:DE:2002:2002:200","kind":"regular","country":"DE","year":2002,"cents":200,"series":"DE:2002","numista_type_id":9}]}
+             "coins":[{"key":"R:DE:2002:2002:200","kind":"regular","country":"DE","year":2002,"cents":200,"series":"DE:2002","numista_type_id":9},
+                      {"key":"C:DE:2012:normales:baviere","kind":"commemorative","country":"DE","year":2012,"cents":200,"title":"Bavière","variant":false,"common":false,"mints":[]}]}
             """.trimIndent().reader()
         }.load()
         val euro = CollectionRepository(db)
         euro.adjustWithoutYear("DE:2002:200", 2)
         euro.adjust(db.catalogDao().coin("R:DE:2002:2002:200")!!.id, null, 1)
+        euro.adjust(db.catalogDao().coin("C:DE:2012:normales:baviere")!!.id, null, 4)
 
         assertTrue(repo.objects(ObjectType.COIN).first().isEmpty())
         assertTrue(repo.matches(9).existing.isEmpty())
         db.collectionDao().all().forEach { repo.delete(it.id) }
-        assertEquals(2, db.collectionDao().all().size)
+        assertEquals(3, db.collectionDao().all().size)
 
         val pieces = db.objectDao().euroPieces().first()
         assertEquals(3, pieces.regular)
-        assertEquals(0, pieces.commemorative)
+        assertEquals(4, pieces.commemorative)
     }
 }

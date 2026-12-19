@@ -57,4 +57,20 @@ class ObjectFiltersTest {
         assertEquals(ObjectTotals(items = 2, pieces = 3, countries = 2, value = 20.0), stats.banknotes)
         assertEquals(listOf("France" to 6, "Belgique" to 2), stats.topCountries)
     }
+
+    @Test
+    fun `monnaie euro reconnue, fiche Numista ou saisie libre`() {
+        listOf("Euro", "euros", " EURO ", "€").forEach { assertEquals(it, true, isEuroCurrency(it)) }
+        listOf(null, "", "Franc", "Diner", "European Currency Unit").forEach { assertEquals(it, false, isEuroCurrency(it)) }
+    }
+
+    @Test
+    fun `sections des pieces, euro de collection et autres pays`() {
+        val higgs = row(10, "Belgique", 2024, title = "5 Euros (Boson de Higgs)").copy(currency = "Euro")
+        val franc = row(11, "France", 1960, title = "5 Francs").copy(currency = "Franc")
+        val free = row(12, null, null).copy(currency = null)
+        val all = listOf(higgs, franc, free)
+        assertEquals(listOf(10L), all.filter(CoinSection.Euro::keeps).map { it.id })
+        assertEquals(listOf(11L, 12L), all.filter(CoinSection.World::keeps).map { it.id })
+    }
 }

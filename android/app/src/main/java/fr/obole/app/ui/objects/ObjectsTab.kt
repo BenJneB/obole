@@ -1,7 +1,6 @@
 package fr.obole.app.ui.objects
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -15,11 +14,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -31,27 +32,29 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import coil3.compose.AsyncImage
 import fr.obole.app.R
 import fr.obole.app.appContainer
 import fr.obole.app.data.db.Condition
 import fr.obole.app.data.db.ObjectRow
 import fr.obole.app.data.db.ObjectType
+import fr.obole.app.data.objects.CoinSection
 import fr.obole.app.data.objects.ObjectDraft
 import fr.obole.app.data.objects.ObjectFilters
 import fr.obole.app.data.objects.ObjectSort
 import fr.obole.app.data.objects.objectTitle
 import fr.obole.app.data.objects.splitTags
 import fr.obole.app.ui.Choice
+import fr.obole.app.ui.CoinThumb
+import fr.obole.app.ui.roundImage
 import kotlinx.coroutines.launch
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.nullable
 import kotlinx.serialization.json.Json
 
 /** Écran affiché par l'onglet : liste, recherche Numista ou fiche (avec la fiche en cours, à part). */
@@ -59,52 +62,72 @@ private enum class Screen { List, Search, Edit }
 
 /**
  * Fiche ouverte : saisie en cours, fiche à l'ouverture (abandon sans question si rien n'a changé), photos
- * enregistrées à l'ouverture (effacées si remplacées).
+ * enregistrées à l'ouverture (effacées si remplacées). [fromSearch] : ouverte depuis la recherche Numista, où
+ * l'abandon ramène.
  */
 @Serializable
-private data class Editing(val draft: ObjectDraft, val initial: ObjectDraft, val original: Map<String, String>)
+private data class Editing(
+    val draft: ObjectDraft,
+    val initial: ObjectDraft,
+    val original: Map<String, String>,
+    val fromSearch: Boolean = false,
+)
 
 private val json = Json { ignoreUnknownKeys = true }
 
-private val EditingSaver = Saver<Editing?, String>(
-    save = { it?.let { e -> json.encodeToString(Editing.serializer(), e) } ?: "" },
-    restore = { saved -> saved.takeIf { it.isNotEmpty() }?.let { json.decodeFromString(Editing.serializer(), it) } },
+/** État sauvegardé (rotation, mort du processus) en JSON. */
+private fun <T> jsonSaver(serializer: KSerializer<T>) = Saver<T, String>(
+    save = { json.encodeToString(serializer, it) },
+    restore = { json.decodeFromString(serializer, it) },
 )
 
-private val FiltersSaver = Saver<ObjectFilters, String>(
-    save = { json.encodeToString(ObjectFilters.serializer(), it) },
-    restore = { json.decodeFromString(ObjectFilters.serializer(), it) },
-)
+private val EditingSaver = jsonSaver(Editing.serializer().nullable)
+private val SearchSaver = jsonSaver(SearchState.serializer())
+private val FiltersSaver = jsonSaver(ObjectFilters.serializer())
 
 /**
  * Onglets Pièces et Billets ([objectType]) : liste avec recherche, filtres et tri ; ajout par recherche Numista
- * ou saisie libre ; fiche avec photos. Retour : fiche → liste, recherche → liste.
+ * ou saisie libre ; fiche avec photos. Retour : recherche → liste ; fiche → liste, ou recherche (résultats gardés)
+ * si elle en vient et n'a été ni enregistrée ni supprimée. Pièces : deux sections, euro de collection et autres
+ * pays (CoinSection).
  */
 @Composable
 fun ObjectsTab(objectType: String) {
     val repo = LocalContext.current.appContainer.objects
     val scope = rememberCoroutineScope()
     var screen by rememberSaveable { mutableStateOf(Screen.List) }
+    var coinSection by rememberSaveable { mutableStateOf(CoinSection.Euro) }
+    val section = coinSection.takeIf { objectType == ObjectType.COIN }
     var editing by rememberSaveable(stateSaver = EditingSaver) { mutableStateOf<Editing?>(null) }
+    var search by rememberSaveable(stateSaver = SearchSaver) { mutableStateOf(SearchState()) }
 
-    fun edit(draft: ObjectDraft, original: Map<String, String> = emptyMap()) {
-        editing = Editing(draft, draft, original)
+    fun edit(draft: ObjectDraft, original: Map<String, String> = emptyMap(), fromSearch: Boolean = false) {
+        editing = Editing(draft, draft, original, fromSearch)
         screen = Screen.Edit
     }
 
-    fun closeEditor() {
-        editing = null
+    // Recherche vidée en revenant à la liste : ses résultats ne servent qu'au retour depuis une fiche
+    fun showList() {
+        search = SearchState()
         screen = Screen.List
     }
 
-    BackHandler(enabled = screen == Screen.Search) { screen = Screen.List }
+    fun closeEditor(done: Boolean) {
+        if (!done && editing?.fromSearch == true) screen = Screen.Search else showList()
+        editing = null
+    }
+
+    BackHandler(enabled = screen == Screen.Search, onBack = ::showList)
     val current = editing
     when {
         screen == Screen.Search -> NumistaSearch(
             objectType = objectType,
-            onPick = { edit(it) },
-            onOpen = { id -> scope.launch { repo.draft(id)?.let { edit(it, it.photos) } } },
-            onDone = { screen = Screen.List },
+            section = section,
+            state = search,
+            onState = { search = it },
+            onPick = { edit(it, fromSearch = true) },
+            onOpen = { id -> scope.launch { repo.draft(id)?.let { edit(it, it.photos, fromSearch = true) } } },
+            onDone = ::showList,
         )
         screen == Screen.Edit && current != null -> ObjectEditor(
             draft = current.draft,
@@ -115,19 +138,24 @@ fun ObjectsTab(objectType: String) {
         )
         else -> ObjectList(
             objectType = objectType,
+            section = section,
+            onSection = { coinSection = it },
             onAdd = { screen = Screen.Search },
             onOpen = { id -> scope.launch { repo.draft(id)?.let { edit(it, it.photos) } } },
         )
     }
 }
 
+/** Liste d'une nature d'objets ; [section] : section des pièces affichée (null pour les billets). */
 @Composable
-private fun ObjectList(objectType: String, onAdd: () -> Unit, onOpen: (Long) -> Unit) {
+private fun ObjectList(objectType: String, section: CoinSection?, onSection: (CoinSection) -> Unit, onAdd: () -> Unit, onOpen: (Long) -> Unit) {
     val repo = LocalContext.current.appContainer.objects
     val rows by remember(objectType) { repo.objects(objectType) }.collectAsStateWithLifecycle(initialValue = null)
     val tags by remember(objectType) { repo.tags(objectType) }.collectAsStateWithLifecycle(initialValue = emptyList())
-    var filters by rememberSaveable(stateSaver = FiltersSaver) { mutableStateOf(ObjectFilters()) }
-    val all = rows ?: return
+    // Filtres propres à chaque section : changer de section repart d'une liste complète
+    var filters by rememberSaveable(section, stateSaver = FiltersSaver) { mutableStateOf(ObjectFilters()) }
+    if (section != null) SectionSelector(section, onSection)
+    val all = remember(rows, section) { rows?.let { list -> if (section == null) list else list.filter(section::keeps) } } ?: return
     val shown = remember(all, filters) { filters.apply(all) }
     val countries = remember(all) { all.mapNotNull { it.country }.distinct().sorted().map { it to it } }
     val locations = remember(all) { all.mapNotNull { it.storageLocation }.distinct().sorted().map { it to it } }
@@ -141,10 +169,12 @@ private fun ObjectList(objectType: String, onAdd: () -> Unit, onOpen: (Long) -> 
         Button(onClick = onAdd) { Text(stringResource(R.string.add)) }
     }
     if (all.isEmpty()) {
-        Text(
-            stringResource(if (objectType == ObjectType.BANKNOTE) R.string.no_banknotes else R.string.no_coins),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        val empty = when {
+            objectType == ObjectType.BANKNOTE -> R.string.no_banknotes
+            section == CoinSection.Euro -> R.string.no_euro_collector
+            else -> R.string.no_coins
+        }
+        Text(stringResource(empty), color = MaterialTheme.colorScheme.onSurfaceVariant)
         return
     }
     OutlinedTextField(
@@ -169,8 +199,28 @@ private fun ObjectList(objectType: String, onAdd: () -> Unit, onOpen: (Long) -> 
     }
     LazyColumn {
         items(shown, key = { it.id }) { row ->
-            ObjectListRow(row, onClick = { onOpen(row.id) })
+            ObjectListRow(row, round = roundImage(objectType), onClick = { onOpen(row.id) })
             HorizontalDivider()
+        }
+    }
+}
+
+/** Choix de la section de l'onglet Pièces : euro de collection ou autres pays. */
+@Composable
+private fun SectionSelector(section: CoinSection, onSection: (CoinSection) -> Unit) {
+    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
+        CoinSection.entries.forEachIndexed { index, entry ->
+            SegmentedButton(
+                selected = entry == section,
+                onClick = { onSection(entry) },
+                shape = SegmentedButtonDefaults.itemShape(index, CoinSection.entries.size),
+            ) {
+                val label = when (entry) {
+                    CoinSection.Euro -> R.string.section_euro_collector
+                    CoinSection.World -> R.string.section_world
+                }
+                Text(stringResource(label))
+            }
         }
     }
 }
@@ -183,18 +233,14 @@ private fun sortOptions() = listOf(
 )
 
 @Composable
-private fun ObjectListRow(row: ObjectRow, onClick: () -> Unit) {
+private fun ObjectListRow(row: ObjectRow, round: Boolean, onClick: () -> Unit) {
     val files = LocalContext.current.appContainer.photos
     Row(
         Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        AsyncImage(
-            model = row.photo?.let(files::file) ?: row.obverseThumb,
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.size(THUMB).clip(RoundedCornerShape(6.dp)).background(MaterialTheme.colorScheme.surfaceVariant),
-        )
+        // Ma photo (pas forcément cadrée sur la pièce) : coins arrondis ; image Numista : selon [round]
+        CoinThumb(row.photo?.let(files::file) ?: row.obverseThumb, THUMB, description = null, round = round && row.photo == null)
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
             Text(

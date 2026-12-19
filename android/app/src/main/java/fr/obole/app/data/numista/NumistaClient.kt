@@ -112,7 +112,7 @@ sealed class NumistaException(message: String, cause: Throwable? = null) : Excep
     class NoKey : NumistaException("Aucune clé Numista : saisis-la dans Réglages.")
     class InvalidKey : NumistaException("Clé Numista refusée : vérifie-la dans Réglages.")
     class Quota : NumistaException("Numista refuse pour l'instant (quota du mois atteint ou trop de requêtes) : réessaie plus tard.")
-    class Http(code: Int, detail: String? = null) : NumistaException("Numista a répondu $code" + (detail?.let { " : $it" } ?: "."))
+    class Http(val code: Int, detail: String? = null) : NumistaException("Numista a répondu $code" + (detail?.let { " : $it" } ?: "."))
     class Network(cause: IOException) : NumistaException("Numista injoignable (réseau ?).", cause)
     class Unreadable(cause: Throwable?) : NumistaException("Réponse Numista illisible.", cause)
 }
@@ -136,7 +136,8 @@ class NumistaClient(
     private val tokenLock = Mutex()
     private var token: Token? = null
 
-    private data class Token(val value: String, val userId: Long, val expiresAt: Long)
+    /** [key] : clé Numista qui a obtenu le jeton ; une autre clé saisie dans Réglages en demande un nouveau. */
+    private data class Token(val value: String, val userId: Long, val expiresAt: Long, val key: String?)
 
     suspend fun search(query: String, objectType: Int, count: Int = SEARCH_COUNT): List<NumistaType> {
         val url = api("types")
@@ -196,14 +197,15 @@ class NumistaClient(
     }
 
     private suspend fun token(): Token = tokenLock.withLock {
-        token?.takeIf { it.expiresAt > now() } ?: run {
+        val key = apiKey()
+        token?.takeIf { it.expiresAt > now() && it.key == key } ?: run {
             val url = api("oauth_token")
                 .addQueryParameter("grant_type", "client_credentials")
                 .addQueryParameter("scope", COLLECTION_SCOPES)
                 .build()
             val data = decode(send(get(url)), OAuthToken.serializer())
             val lifetime = (data.expiresIn ?: DEFAULT_TOKEN_SECONDS).coerceAtLeast(120) - 60
-            Token(data.accessToken, data.userId, now() + lifetime * 1000).also { token = it }
+            Token(data.accessToken, data.userId, now() + lifetime * 1000, key).also { token = it }
         }
     }
 
@@ -241,13 +243,17 @@ class NumistaClient(
         private val JSON_TYPE = "application/json; charset=utf-8".toMediaType()
         private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true }
 
-        private fun <T> decode(body: String, deserializer: DeserializationStrategy<T>): T = try {
-            json.decodeFromString(deserializer, body)
+        /** [block] qui lit une réponse : JSON invalide ou inattendu → [NumistaException.Unreadable]. */
+        private inline fun <T> readable(block: () -> T): T = try {
+            block()
         } catch (e: SerializationException) {
             throw NumistaException.Unreadable(e)
         } catch (e: IllegalArgumentException) {
             throw NumistaException.Unreadable(e)
         }
+
+        private fun <T> decode(body: String, deserializer: DeserializationStrategy<T>): T =
+            readable { json.decodeFromString(deserializer, body) }
 
         fun parseIssues(body: String): List<NumistaIssue> = decode(body, ListSerializer(NumistaIssue.serializer()))
 
@@ -261,13 +267,7 @@ class NumistaClient(
         private fun JsonElement?.long(): Long? = (this as? JsonPrimitive)?.longOrNull
 
         fun parseCollectedItems(body: String): CollectedItems {
-            val root = try {
-                json.parseToJsonElement(body).jsonObject
-            } catch (e: SerializationException) {
-                throw NumistaException.Unreadable(e)
-            } catch (e: IllegalArgumentException) {
-                throw NumistaException.Unreadable(e)
-            }
+            val root = readable { json.parseToJsonElement(body).jsonObject }
             val raw = (root["items"] ?: root["collected_items"]) as? JsonArray
                 ?: throw NumistaException.Unreadable(null)
             var unreadable = 0

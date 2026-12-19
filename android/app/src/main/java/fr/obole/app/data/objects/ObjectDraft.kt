@@ -136,9 +136,10 @@ fun formatAmount(value: Double): String =
 
 /**
  * Fiche pré-remplie depuis Numista : résultat de recherche, complété par le détail de la fiche s'il a pu être lu
- * (valeur, monnaie, lien). Année reprise seulement si la fiche n'en a qu'une.
+ * (valeur, monnaie, lien). Année reprise seulement si la fiche n'en a qu'une. [defaultCurrency] : monnaie gardée si
+ * le détail n'a pas pu être lu (« Euro » depuis la section Euro de collection, pour que la pièce y reste).
  */
-fun numistaDraft(objectType: String, type: NumistaType, detail: NumistaTypeDetail?): ObjectDraft {
+fun numistaDraft(objectType: String, type: NumistaType, detail: NumistaTypeDetail?, defaultCurrency: String = ""): ObjectDraft {
     val issuer = detail?.issuer ?: type.issuer
     val minYear = detail?.minYear ?: type.minYear
     val maxYear = detail?.maxYear ?: type.maxYear
@@ -147,7 +148,7 @@ fun numistaDraft(objectType: String, type: NumistaType, detail: NumistaTypeDetai
         country = issuer?.name.orEmpty(),
         issuerCode = issuer?.code?.ifBlank { null },
         denomination = detail?.value?.text.orEmpty(),
-        currency = detail?.value?.currency?.name.orEmpty(),
+        currency = detail?.value?.currency?.name?.ifBlank { null } ?: defaultCurrency,
         year = if (minYear != null && minYear == maxYear) minYear.toString() else "",
         numistaId = type.id,
         numistaTitle = (detail?.title ?: type.title).ifBlank { null },
@@ -156,3 +157,17 @@ fun numistaDraft(objectType: String, type: NumistaType, detail: NumistaTypeDetai
         reverseThumb = detail?.reverse?.thumbnail ?: type.reverseThumbnail,
     )
 }
+
+/** Résultats de recherche Numista avec ceux des pays de la zone euro ([euroIssuers], codes Numista) en premier. */
+fun euroIssuersFirst(results: List<NumistaType>, euroIssuers: Set<String>): List<NumistaType> =
+    results.sortedByDescending { it.issuer?.code in euroIssuers }
+
+/**
+ * Fiche d'une pièce en euro : pays de la zone euro ([euroIssuers]) et frappée depuis 1999 (pas un franc suisse ni un
+ * franc français trouvés depuis la section Euro) ; année inconnue : on suppose que oui.
+ */
+fun isEuroType(type: NumistaType, euroIssuers: Set<String>): Boolean =
+    type.issuer?.code in euroIssuers && (type.minYear ?: EURO_FIRST_YEAR) >= EURO_FIRST_YEAR
+
+/** Premières pièces en euro (Monaco, Vatican, Saint-Marin, frappes datées 1999). */
+private const val EURO_FIRST_YEAR = 1999

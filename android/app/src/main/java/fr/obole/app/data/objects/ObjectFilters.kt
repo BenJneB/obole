@@ -8,6 +8,24 @@ import kotlinx.serialization.Serializable
 
 enum class ObjectSort { Recent, Country, Year, Value }
 
+/**
+ * Sections de l'onglet Pièces. [Euro] : pièces en euro hors du catalogue de l'appli (pièces de collection : 5 € boson
+ * de Higgs, 10 € argent…) ; [World] : toutes les autres. Déduite de la monnaie de la fiche : aucune donnée à part.
+ */
+enum class CoinSection {
+    Euro, World;
+
+    fun keeps(row: ObjectRow): Boolean = isEuroCurrency(row.currency) == (this == Euro)
+}
+
+/** Nom Numista de la monnaie euro. */
+const val EURO_CURRENCY = "Euro"
+
+/** Monnaie « euro » : « Euro » (fiche Numista), « euros », « € » (saisie libre), casse et espaces ignorés. */
+fun isEuroCurrency(currency: String?): Boolean = currency != null && currency.trim().lowercase() in EURO_NAMES
+
+private val EURO_NAMES = setOf(EURO_CURRENCY.lowercase(), "euros", "€")
+
 /** Recherche, filtres et tri des listes Pièces / Billets (sérialisables : rememberSaveable). */
 @Serializable
 data class ObjectFilters(
@@ -18,8 +36,6 @@ data class ObjectFilters(
     val location: String? = null,
     val sort: ObjectSort = ObjectSort.Recent,
 ) {
-    val active get() = query.isNotBlank() || country != null || condition != null || tag != null || location != null
-
     fun apply(rows: List<ObjectRow>): List<ObjectRow> {
         val words = normalize(query).split(' ').filter { it.isNotEmpty() }
         val kept = rows.filter { row ->
@@ -31,7 +47,9 @@ data class ObjectFilters(
         }
         return when (sort) {
             ObjectSort.Recent -> kept
-            ObjectSort.Country -> kept.sortedWith(compareBy(nullsLast()) { it: ObjectRow -> it.country?.let(::normalize) }.thenBy { it.year ?: Int.MAX_VALUE })
+            ObjectSort.Country -> kept.map { it to it.country?.let(::normalize) }
+                .sortedWith(compareBy(nullsLast()) { it: Pair<ObjectRow, String?> -> it.second }.thenBy { it.first.year ?: Int.MAX_VALUE })
+                .map { it.first }
             ObjectSort.Year -> kept.sortedWith(compareBy(nullsLast()) { it: ObjectRow -> it.year })
             ObjectSort.Value -> kept.sortedWith(compareByDescending { it: ObjectRow -> it.estimatedValue ?: -1.0 })
         }

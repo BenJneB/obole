@@ -1,6 +1,5 @@
 package fr.obole.app.ui.objects
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -8,11 +7,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
@@ -29,12 +26,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.pluralStringResource
@@ -43,7 +38,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import coil3.compose.AsyncImage
 import fr.obole.app.R
 import fr.obole.app.appContainer
 import fr.obole.app.data.db.CoinEntity
@@ -52,31 +46,62 @@ import fr.obole.app.data.numista.NumistaException
 import fr.obole.app.data.numista.NumistaObjectType
 import fr.obole.app.data.numista.NumistaType
 import fr.obole.app.data.objects.NumistaMatches
+import fr.obole.app.data.objects.CoinSection
+import fr.obole.app.data.objects.EURO_CURRENCY
 import fr.obole.app.data.objects.ObjectDraft
+import fr.obole.app.data.objects.euroIssuersFirst
+import fr.obole.app.data.objects.isEuroType
 import fr.obole.app.data.objects.numistaDraft
+import fr.obole.app.ui.CoinThumb
+import fr.obole.app.ui.roundImage
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.serialization.Serializable
 
 /** Fiche Numista choisie, déjà présente dans ma collection ou au catalogue euro : on demande quoi faire. */
 private data class Duplicate(val draft: ObjectDraft, val matches: NumistaMatches)
 
 /**
+ * Recherche en cours (texte, résultats), gardée par l'écran hôte : retrouvée en revenant d'une fiche ouverte depuis
+ * les résultats, sans nouvel appel à Numista. [results] null : pas encore cherché.
+ */
+@Serializable
+data class SearchState(val query: String = "", val results: List<NumistaType>? = null)
+
+/**
  * Ajout d'un objet : recherche Numista (1 requête), puis choix d'une fiche (1 requête de plus pour son détail),
- * avec détection des doublons par N# ; ou saisie libre.
+ * avec détection des doublons par N# ; ou saisie libre. [section] (pièces) : section d'où l'on ajoute ; depuis Euro de
+ * collection, résultats des pays de la zone euro en premier, monnaie « Euro » par défaut (la pièce reste dans la section).
  */
 @Composable
-fun NumistaSearch(objectType: String, onPick: (ObjectDraft) -> Unit, onOpen: (Long) -> Unit, onDone: () -> Unit) {
+fun NumistaSearch(
+    objectType: String,
+    section: CoinSection?,
+    state: SearchState,
+    onState: (SearchState) -> Unit,
+    onPick: (ObjectDraft) -> Unit,
+    onOpen: (Long) -> Unit,
+    onDone: () -> Unit,
+) {
     val container = LocalContext.current.appContainer
     val scope = rememberCoroutineScope()
     val keyboard = LocalSoftwareKeyboardController.current
     // null tant que le réglage n'est pas lu : pas de message « aucune clé » affiché à tort
     val hasKey by remember { container.secrets.numistaKey.map { it != null } }.collectAsStateWithLifecycle(initialValue = null)
-    var query by rememberSaveable { mutableStateOf("") }
-    var results by remember { mutableStateOf<List<NumistaType>?>(null) }
+    val query = state.query
+    // La recherche se termine peut-être après une saisie : elle doit voir l'état du moment
+    val current by rememberUpdatedState(state)
     var busy by remember { mutableStateOf(false) }
+    // Codes Numista des pays de la zone euro, lus au premier besoin (recherche ou choix) puis gardés
+    var euroIssuersCache by remember { mutableStateOf<Set<String>?>(null) }
+    suspend fun euroIssuers(): Set<String> =
+        euroIssuersCache ?: container.database.catalogDao().euroIssuers().toSet().also { euroIssuersCache = it }
     var error by remember { mutableStateOf<String?>(null) }
     var duplicate by remember { mutableStateOf<Duplicate?>(null) }
     val numistaType = if (objectType == ObjectType.BANKNOTE) NumistaObjectType.BANKNOTES else NumistaObjectType.COINS
+    val euro = section == CoinSection.Euro
+    // Monnaie donnée à une pièce ajoutée depuis Euro de collection (saisie libre), pour qu'elle y reste
+    val defaultCurrency = if (euro) EURO_CURRENCY else ""
 
     fun search() {
         if (query.isBlank() || busy) return
@@ -85,7 +110,8 @@ fun NumistaSearch(objectType: String, onPick: (ObjectDraft) -> Unit, onOpen: (Lo
         error = null
         scope.launch {
             try {
-                results = container.numista.search(query, numistaType)
+                val found = container.numista.search(query, numistaType)
+                onState(current.copy(results = if (euro) euroIssuersFirst(found, euroIssuers()) else found))
             } catch (e: NumistaException) {
                 error = e.message
             } finally {
@@ -102,7 +128,8 @@ fun NumistaSearch(objectType: String, onPick: (ObjectDraft) -> Unit, onOpen: (Lo
             try {
                 // Détail : valeur, monnaie, lien ; sans lui (quota, réseau), la fiche garde les champs de la recherche
                 val detail = try { container.numista.type(type.id) } catch (_: NumistaException) { null }
-                val draft = numistaDraft(objectType, type, detail)
+                val euroType = euro && isEuroType(type, euroIssuers())
+                val draft = numistaDraft(objectType, type, detail, if (euroType) EURO_CURRENCY else "")
                 val matches = container.objects.matches(type.id)
                 if (matches.existing.isEmpty() && matches.catalogKind == null) onPick(draft) else duplicate = Duplicate(draft, matches)
             } finally {
@@ -114,7 +141,9 @@ fun NumistaSearch(objectType: String, onPick: (ObjectDraft) -> Unit, onOpen: (Lo
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         TextButton(onClick = onDone) { Text(stringResource(R.string.back_list)) }
         Spacer(Modifier.weight(1f))
-        OutlinedButton(onClick = { onPick(ObjectDraft(objectType = objectType)) }) { Text(stringResource(R.string.free_entry)) }
+        OutlinedButton(onClick = { onPick(ObjectDraft(objectType = objectType, currency = defaultCurrency)) }) {
+            Text(stringResource(R.string.free_entry))
+        }
     }
     if (hasKey == false) {
         Text(stringResource(R.string.numista_no_key), color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -123,8 +152,15 @@ fun NumistaSearch(objectType: String, onPick: (ObjectDraft) -> Unit, onOpen: (Lo
     Row(verticalAlignment = Alignment.CenterVertically) {
         OutlinedTextField(
             value = query,
-            onValueChange = { query = it },
-            placeholder = { Text(stringResource(if (objectType == ObjectType.BANKNOTE) R.string.numista_hint_banknote else R.string.numista_hint_coin)) },
+            onValueChange = { onState(state.copy(query = it)) },
+            placeholder = {
+                val hint = when {
+                    objectType == ObjectType.BANKNOTE -> R.string.numista_hint_banknote
+                    euro -> R.string.numista_hint_euro
+                    else -> R.string.numista_hint_coin
+                }
+                Text(stringResource(hint))
+            },
             singleLine = true,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             keyboardActions = KeyboardActions(onSearch = { search() }),
@@ -135,11 +171,11 @@ fun NumistaSearch(objectType: String, onPick: (ObjectDraft) -> Unit, onOpen: (Lo
     }
     if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
     error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-    results?.let { list ->
+    state.results?.let { list ->
         if (list.isEmpty()) Text(stringResource(R.string.numista_none), color = MaterialTheme.colorScheme.onSurfaceVariant)
         LazyColumn {
             items(list, key = { it.id }) { type ->
-                ResultRow(type, onClick = { pick(type) })
+                ResultRow(type, round = roundImage(objectType), onClick = { pick(type) })
                 HorizontalDivider()
             }
         }
@@ -157,14 +193,9 @@ fun NumistaSearch(objectType: String, onPick: (ObjectDraft) -> Unit, onOpen: (Lo
 }
 
 @Composable
-internal fun ResultRow(type: NumistaType, onClick: () -> Unit) {
+internal fun ResultRow(type: NumistaType, round: Boolean, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        AsyncImage(
-            model = type.obverseThumbnail,
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.size(48.dp).clip(RoundedCornerShape(6.dp)).background(MaterialTheme.colorScheme.surfaceVariant),
-        )
+        CoinThumb(type.obverseThumbnail, 48.dp, description = null, round = round)
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
             Text(type.title, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)

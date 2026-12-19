@@ -5,8 +5,11 @@ import java.text.Normalizer
 
 /** « Saint-Marin », « SAINT MARIN » -> « saint marin » : minuscules, sans accents ni tirets (comme euro.py). */
 fun normalize(text: String): String =
-    Normalizer.normalize(text, Normalizer.Form.NFKD).replace(Regex("\\p{M}+"), "")
-        .lowercase().replace('-', ' ').split(Regex("\\s+")).filter { it.isNotEmpty() }.joinToString(" ")
+    Normalizer.normalize(text, Normalizer.Form.NFKD).replace(MARKS, "")
+        .lowercase().replace('-', ' ').split(SPACES).filter { it.isNotEmpty() }.joinToString(" ")
+
+private val MARKS = Regex("\\p{M}+")
+private val SPACES = Regex("\\s+")
 
 /** Ligne de RegCoins : une série d'un pays sur une période ; quantités possédées par valeur (centimes). */
 data class RegularRow(

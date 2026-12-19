@@ -29,13 +29,38 @@ OBJECT_TYPE_STANDARD = 1  # « Standard circulation coins »
 OBJECT_TYPE_COMMEMORATIVE = 2  # « Circulating commemorative coins »
 OBJECT_TYPE_NON_CIRCULATING = 3  # « Non-circulating coins » : commémos et coffrets des micro-États
 
-# Commentaire Numista d'un millésime frappé seulement pour les coffrets (BU, BE...)
-SET_COMMENT = re.compile(r"belle .preuve|brillant universel|\bbu\b|\bbe\b|proof|fleur de coin|\bfdc\b", re.I)
+# Commentaire Numista d'un millésime frappé seulement pour les collectionneurs : BU, BE, coffret ou set
+# (« Coffret UNC », « In sets only »), coincard, blister, plaquette. Même règle dans l'appli : isSpecialIssue
+# (android/.../data/numista/NumistaSync.kt), à garder alignée.
+SET_COMMENT = re.compile(
+    r"belle .preuve|brillant universel|\bbu\b|\bbe\b|proof|fleur de coin|\bfdc\b"
+    r"|\bsets?\b|coffret|coincard|blister|plaquette",
+    re.I,
+)
+# « Dont 10 000 en set FDC » : une partie seulement du millésime va en coffret, le reste circule ;
+# « … 4 000 séries hors coffrets » : pièces circulantes (Vatican 2002)
+PART_IN_SETS = re.compile(r"^\s*dont\b|hors coffrets?", re.I)
 
 # Titre Numista (fr) -> valeur : « 1 centime », « 20 centimes », « 1 euro », « 2 euros » (+ complément)
 DENOMINATION = re.compile(r"^\s*(\d+)\s*(euro|cent)", re.I)
 
 MATCH_MIN_SCORE = 55  # similarité minimale titre Eurik / titre Numista (0-100)
+PARTIAL_MIN_LENGTH = 8  # inclusion partielle pour un titre assez long seulement : « d day » se trouve partout
+MAX_ASSIGN_ROWS = 8  # au-delà, répartition gloutonne (essai de toutes les répartitions trop long)
+
+# Commémoratives que les titres ne permettent pas de relier : (pays, année, titre Eurik normalisé) -> N#.
+# Vérifié à la main ; les variétés suivent leur pièce normale sauf mention ici.
+COMMEMORATIVE_OVERRIDES: dict[tuple[str, int, str], int] = {
+    # « au cœur des Jeux » : la flamme (fiche colorée comme la variété Eurik) ; Hercule : les Jeux
+    ("FR", 2024, "la flamme olympique"): 403198,
+    ("FR", 2024, "la flamme olympique (variete: coloree)"): 419643,
+    ("FR", 2024, "jeux olympiques d'ete de paris 2024"): 394012,
+}
+COLOR_TIEBREAK = 1  # un point : départage les types jumeaux sans peser sur le reste
+COLOR_NOTE = re.compile(r"\s*\((non )?coloree\)")  # titre Numista normalisé : sans accents
+# Type Numista d'une variété colorée (« Sidaction (colorée) »), pas « (non colorée) »
+COLORED_TYPE = re.compile(r"(?<!non )color[ée]e", re.I)
+VARIANT_SUFFIX = re.compile(r"\s*\(vari[eé]t[eé]\s*:.*\)\s*$", re.I)
 MATCH_MIN_GAP = 8  # écart minimal avec le 2e candidat pour trancher sans hésiter
 
 
@@ -82,16 +107,28 @@ def series_key(row: RegularRow) -> str:
 
 
 def is_set_only(issue: dict) -> bool:
-    return bool(SET_COMMENT.search(issue.get("comment") or ""))
+    comment = issue.get("comment") or ""
+    return bool(SET_COMMENT.search(comment)) and not PART_IN_SETS.search(comment)
 
 
 def _similarity(a: str, b: str) -> float:
     """Titres de longueurs très différentes (« 100e Anniversaire de la naissance de l'abbé Pierre » /
     « 2 euros Abbé Pierre ») : le meilleur de la comparaison par mots et de l'inclusion partielle."""
-    a, b = normalize(a), re.sub(r"^\d+ euros? ", "", normalize(b))
+    # « Sidaction (non colorée) » : la mention de couleur ne dit rien du sujet, elle brouille la comparaison
+    a, b = normalize(a), COLOR_NOTE.sub("", re.sub(r"^\d+ euros? ", "", normalize(b))).strip()
     if not a or not b:
         return 0
+    if min(len(a), len(b)) < PARTIAL_MIN_LENGTH:
+        return fuzz.token_set_ratio(a, b)
     return max(fuzz.token_set_ratio(a, b), fuzz.partial_ratio(a, b))
+
+
+def _commemo_score(row: CommemorativeRow, coin_type: dict) -> float:
+    """Similarité des titres, départagée par la couleur entre types jumeaux (« Sidaction (colorée) » /
+    « (non colorée) ») : la pièce normale va au type non coloré, une variété « colorée » au type coloré."""
+    colored_row = "color" in normalize(row.title)
+    colored_type = bool(COLORED_TYPE.search(coin_type["title"]))
+    return _similarity(row.title, coin_type["title"]) + (COLOR_TIEBREAK if colored_row == colored_type else 0)
 
 
 def _object_type(coin_type: dict) -> int | None:
@@ -263,11 +300,53 @@ async def build_regular(
 # --- 2 € commémoratives -------------------------------------------------------------------------
 
 
+def _assign(
+    rows: list[CommemorativeRow], types: list[dict], min_score: float = MATCH_MIN_SCORE
+) -> dict[int, dict]:
+    """Répartition un à un des pièces d'une année entre les types (couples de score >= [min_score]),
+    de score total maximal : un titre proche de deux types (« Mariage du grand-duc héritier Guillaume » /
+    « Grand-Duc Guillaume IV ») ne prend pas celui d'une autre pièce qui n'a que lui. {ligne Eurik : type}."""
+    scores = {(r.row, t["id"]): _commemo_score(r, t) for r in rows for t in types}
+    if len(rows) > MAX_ASSIGN_ROWS:
+        greedy: dict[int, dict] = {}
+        used: set[int] = set()
+        for score, _line, row, coin_type in sorted(
+            ((scores[r.row, t["id"]], r.row, r, t) for r in rows for t in types), key=lambda p: (-p[0], p[1])
+        ):
+            if score >= min_score and row.row not in greedy and coin_type["id"] not in used:
+                greedy[row.row] = coin_type
+                used.add(coin_type["id"])
+        return greedy
+
+    best: tuple[float, dict[int, dict]] = (-1, {})
+
+    def search(index: int, used: frozenset, total: float, chosen: dict[int, dict]) -> None:
+        nonlocal best
+        if index == len(rows):
+            if total > best[0]:
+                best = (total, dict(chosen))
+            return
+        row = rows[index]
+        search(index + 1, used, total, chosen)  # pièce laissée sans type
+        for coin_type in types:
+            score = scores[row.row, coin_type["id"]]
+            if coin_type["id"] not in used and score >= min_score:
+                chosen[row.row] = coin_type
+                search(index + 1, used | {coin_type["id"]}, total + score, chosen)
+                del chosen[row.row]
+
+    search(0, frozenset(), 0, {})
+    return best[1]
+
+
 def _match_commemoratives(rows: list[CommemorativeRow], types: list[dict], report: Report) -> dict[int, dict]:
     """Relie les commémoratives d'un pays aux types Numista, année par année.
-    Pièces normales : appariement un à un (meilleurs couples d'abord), pour qu'un type pris par le bon titre
-    ne soit pas donné à un autre (« 10 ans de l'euro » / « Bavière »).
-    Variétés : le type le plus proche, partagé avec la pièce normale. Renvoie {ligne Eurik : type}."""
+    Pièces normales : corrections à la main (COMMEMORATIVE_OVERRIDES), puis répartition un à un de score
+    total maximal (_assign), puis élimination : autant de pièces que de types restés libres cette année-là
+    (hors types colorés, des variétés) se correspondent un à un, même si les titres diffèrent
+    (« Monastère de Maulbronn » / « Bade-Württemberg », « Journée mondiale contre le Sida » / « Sidaction »).
+    Variétés : leur correction, sinon le type le plus proche s'il est sûr, sinon celui de leur pièce normale.
+    Renvoie {ligne Eurik : type}."""
     matched: dict[int, dict] = {}
     by_year: dict[int, list[CommemorativeRow]] = defaultdict(list)
     for row in rows:
@@ -276,24 +355,31 @@ def _match_commemoratives(rows: list[CommemorativeRow], types: list[dict], repor
         candidates = [t for t in types if (t.get("min_year") or 0) <= year <= (t.get("max_year") or 0)]
         if not candidates:
             continue
-        normal = [r for r in year_rows if not r.variant]
-        pairs = sorted(
-            ((_similarity(r.title, t["title"]), r.row, r, t) for r in normal for t in candidates),
-            key=lambda p: (-p[0], p[1]),
-        )
-        used_types: set[int] = set()
-        for score, _line, row, coin_type in pairs:
-            if row.row in matched or coin_type["id"] in used_types:
-                continue
-            # Une seule pièce et un seul type cette année-là : forcément elles, même si les titres diffèrent
-            if score < MATCH_MIN_SCORE and not (len(normal) == 1 and len(candidates) == 1):
-                continue
-            matched[row.row] = coin_type
-            used_types.add(coin_type["id"])
+        by_id = {t["id"]: t for t in candidates}
+        overrides = {}
         for row in year_rows:
-            scored = _ranked(candidates, lambda t, title=row.title: _similarity(title, t["title"]))
-            if row.variant and (len(scored) == 1 or scored[0][0] >= MATCH_MIN_SCORE):
-                matched[row.row] = scored[0][1]
+            type_id = COMMEMORATIVE_OVERRIDES.get((row.country.code, year, normalize(row.title)))
+            if type_id is not None and type_id in by_id:
+                overrides[row.row] = by_id[type_id]
+        matched |= overrides
+        normal = [r for r in year_rows if not r.variant and r.row not in overrides]
+        free = [t for t in candidates if t not in overrides.values()]
+        matched |= _assign(normal, free)
+        left_rows = [r for r in normal if r.row not in matched]
+        left_types = [t for t in free if t not in matched.values() and not COLORED_TYPE.search(t["title"])]
+        if left_rows and len(left_rows) == len(left_types):
+            matched |= _assign(left_rows, left_types, min_score=0)
+        normal_types = {
+            normalize(r.title): matched[r.row] for r in year_rows if not r.variant and r.row in matched
+        }
+        for row in year_rows:
+            scored = _ranked(candidates, lambda t, row=row: _commemo_score(row, t))
+            if row.variant and row.row not in matched:
+                base = normal_types.get(normalize(VARIANT_SUFFIX.sub("", row.title)))
+                if len(scored) == 1 or scored[0][0] >= MATCH_MIN_SCORE:
+                    matched[row.row] = scored[0][1]
+                elif base is not None:
+                    matched[row.row] = base
             if row.row not in matched and len(candidates) > 1:
                 report.ambiguous.append(
                     f"{row.country.code} {year} « {row.title} » : "

@@ -38,6 +38,10 @@ interface CatalogDao {
     @Query("SELECT * FROM euro_countries ORDER BY sortOrder")
     suspend fun countries(): List<CountryEntity>
 
+    /** Codes Numista des pays de la zone euro. */
+    @Query("SELECT numistaIssuer FROM euro_countries")
+    suspend fun euroIssuers(): List<String>
+
     @Query("SELECT * FROM euro_series WHERE retired = 0")
     suspend fun activeSeries(): List<SeriesEntity>
 

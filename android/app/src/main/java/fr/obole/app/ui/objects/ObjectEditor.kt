@@ -7,6 +7,7 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -40,7 +41,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -51,7 +51,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import coil3.compose.AsyncImage
 import fr.obole.app.R
 import fr.obole.app.appContainer
 import fr.obole.app.data.db.Condition
@@ -61,6 +60,10 @@ import fr.obole.app.data.objects.DraftField
 import fr.obole.app.data.objects.ObjectDraft
 import fr.obole.app.data.objects.normalizeTags
 import fr.obole.app.data.objects.splitTags
+import fr.obole.app.ui.CoinThumb
+import fr.obole.app.ui.ImageZoom
+import fr.obole.app.ui.originalPhoto
+import fr.obole.app.ui.roundImage
 import fr.obole.app.ui.euro.QuantityRow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -81,7 +84,8 @@ fun ObjectEditor(
     initial: ObjectDraft,
     original: Map<String, String>,
     onChange: (ObjectDraft) -> Unit,
-    onClose: () -> Unit,
+    /** [done] : fiche enregistrée ou supprimée ; false si la saisie est abandonnée. */
+    onClose: (done: Boolean) -> Unit,
 ) {
     val context = LocalContext.current
     val container = context.appContainer
@@ -137,7 +141,7 @@ fun ObjectEditor(
     fun close(save: Boolean) {
         scope.launch {
             if (save) repo.save(current, original) else repo.discard(current, original)
-            onClose()
+            onClose(save)
         }
     }
 
@@ -169,6 +173,7 @@ fun ObjectEditor(
                     label = label,
                     path = draft.photos[side],
                     thumb = thumb,
+                    round = roundImage(draft.objectType),
                     modifier = Modifier.weight(1f),
                     onCamera = {
                         pendingSide = side
@@ -287,7 +292,7 @@ fun ObjectEditor(
                     scope.launch {
                         repo.discard(current, original)
                         repo.delete(current.id)
-                        onClose()
+                        onClose(true)
                     }
                 }) { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) }
             },
@@ -296,34 +301,56 @@ fun ObjectEditor(
     }
 }
 
-/** Un côté : photo (ou vignette Numista, atténuée), prendre / choisir / retirer. */
+/**
+ * Un côté : ma photo, sinon l'image Numista de la fiche ; la toucher l'agrandit (photo originale pour Numista).
+ * Prendre / choisir / retirer une photo.
+ */
 @Composable
 private fun PhotoSlot(
     @StringRes label: Int,
     path: String?,
     thumb: String?,
+    round: Boolean,
     modifier: Modifier,
     onCamera: () -> Unit,
     onGallery: () -> Unit,
     onRemove: () -> Unit,
 ) {
     val photos = LocalContext.current.appContainer.photos
+    var zoomed by rememberSaveable { mutableStateOf(false) }
+    // Ma photo, sinon l'image Numista de la fiche : ronde pour une pièce (voir roundImage), jamais ma photo
+    val model: Any? = path?.let(photos::file) ?: thumb
+    val numista = path == null && thumb != null
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(
-            Modifier.size(PHOTO).clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceVariant),
-            contentAlignment = Alignment.Center,
-        ) {
-            when {
-                path != null -> AsyncImage(model = photos.file(path), contentDescription = stringResource(label), contentScale = ContentScale.Crop, modifier = Modifier.size(PHOTO))
-                thumb != null -> AsyncImage(model = thumb, contentDescription = stringResource(label), contentScale = ContentScale.Fit, modifier = Modifier.size(PHOTO).alpha(0.5f))
-            }
-            if (path == null) Text(stringResource(label), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (model != null) {
+            CoinThumb(
+                model,
+                PHOTO,
+                stringResource(label),
+                Modifier.clickable { zoomed = true },
+                round = round && numista,
+                // Billet Numista : entier ; ma photo, une pièce : remplit le cadre
+                scale = if (numista && !round) ContentScale.Fit else ContentScale.Crop,
+            )
+            Text(
+                if (numista) stringResource(R.string.numista_image, stringResource(label)) else stringResource(label),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        } else {
+            Box(
+                Modifier.size(PHOTO).clip(RoundedCornerShape(6.dp)).background(MaterialTheme.colorScheme.surfaceVariant),
+                contentAlignment = Alignment.Center,
+            ) { Text(stringResource(label), color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
         Row {
             TextButton(onClick = onCamera) { Text(stringResource(R.string.take_photo)) }
             TextButton(onClick = onGallery) { Text(stringResource(R.string.pick_photo)) }
         }
         if (path != null) TextButton(onClick = onRemove) { Text(stringResource(R.string.remove_photo)) }
+    }
+    if (zoomed && model != null) {
+        ImageZoom(model, round && numista, original = thumb?.takeIf { numista }?.let(::originalPhoto)) { zoomed = false }
     }
 }
 

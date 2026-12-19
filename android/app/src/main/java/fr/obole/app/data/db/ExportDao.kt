@@ -58,9 +58,6 @@ interface ExportDao {
     @Query("SELECT * FROM eurik_import ORDER BY key")
     suspend fun eurikImport(): List<EurikImportEntity>
 
-    @Query("SELECT key, id FROM euro_coins")
-    suspend fun coinIds(): List<CoinKeyId>
-
     @Query("SELECT COUNT(*) FROM items")
     fun itemCount(): Flow<Int>
 

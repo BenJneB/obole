@@ -335,7 +335,7 @@ private fun LinkDialog(unlinked: Unlinked, onPick: (NumistaType) -> Unit, onDism
                     if (list.isEmpty()) Text(stringResource(R.string.numista_none), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     LazyColumn(Modifier.heightIn(max = 360.dp)) {
                         items(list, key = { it.id }) { type ->
-                            ResultRow(type, onClick = { onPick(type) })
+                            ResultRow(type, round = true, onClick = { onPick(type) })
                             HorizontalDivider()
                         }
                     }

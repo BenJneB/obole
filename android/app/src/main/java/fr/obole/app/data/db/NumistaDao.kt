@@ -67,9 +67,6 @@ interface NumistaDao {
     @Upsert
     suspend fun upsertLink(link: NumistaLinkEntity)
 
-    @Query("DELETE FROM numista_links WHERE coinKey = :coinKey")
-    suspend fun deleteLink(coinKey: String)
-
     @Query("DELETE FROM numista_links")
     suspend fun clearLinks()
 

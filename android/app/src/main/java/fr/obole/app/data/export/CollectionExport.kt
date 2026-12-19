@@ -2,7 +2,6 @@ package fr.obole.app.data.export
 
 import fr.obole.app.data.centsLabel
 import fr.obole.app.data.db.CoinEntity
-import fr.obole.app.data.db.ExportItem
 import fr.obole.app.data.db.OboleDatabase
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -65,7 +64,7 @@ class CollectionExport(private val db: OboleDatabase, private val zone: ZoneId =
             )
         }
         val payload = buildJsonObject {
-            put("exported_at", LocalDateTime.ofInstant(now, zone).truncatedTo(ChronoUnit.SECONDS).toString())
+            put("exported_at", isoTime(now.toEpochMilli()))
             put("items", JsonArray(items))
         }
         out.write(prettyJson.encodeToString(JsonElement.serializer(), payload))

@@ -169,6 +169,27 @@ fun NumistaSyncScreen(onBack: () -> Unit) {
                 HorizontalDivider()
             }
         }
+        if (current.yearsToFill.isNotEmpty()) {
+            item {
+                Text(
+                    stringResource(R.string.sync_years_to_fill, current.yearsToFill.sumOf { it.quantity }),
+                    style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+                Text(stringResource(R.string.sync_years_to_fill_help), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            items(current.yearsToFill) { fill ->
+                Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                    Text("${fill.label} × ${fill.quantity}", style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        stringResource(R.string.sync_fill_detail, fill.typeId, fill.issueId),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                HorizontalDivider()
+            }
+        }
         if (current.lines.isNotEmpty()) {
             item {
                 Text(stringResource(R.string.sync_lines), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp))

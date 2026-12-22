@@ -26,6 +26,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -43,6 +44,8 @@ import kotlinx.coroutines.launch
 fun SettingsTab() {
     var stats by rememberSaveable { mutableStateOf(false) }
     var sync by rememberSaveable { mutableStateOf(false) }
+    // Défilement des réglages gardé au retour des statistiques ou de la synchro (déclaré avant les retours anticipés)
+    val screens = rememberSaveableStateHolder()
     BackHandler(enabled = stats || sync) { stats = false; sync = false }
     if (stats) {
         StatsScreen(onBack = { stats = false })
@@ -52,15 +55,20 @@ fun SettingsTab() {
         NumistaSyncScreen(onBack = { sync = false })
         return
     }
+    screens.SaveableStateProvider("settings") { SettingsList(onStats = { stats = true }, onSync = { sync = true }) }
+}
+
+@Composable
+private fun SettingsList(onStats: () -> Unit, onSync: () -> Unit) {
     val context = LocalContext.current
     val version = remember { context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty() }
     Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        ScreenLink(stringResource(R.string.stats_title), onClick = { stats = true })
+        ScreenLink(stringResource(R.string.stats_title), onClick = onStats)
         HorizontalDivider()
         VariantsSetting()
         HorizontalDivider()
         NumistaKeySetting()
-        ScreenLink(stringResource(R.string.sync_title), stringResource(R.string.sync_row_help), onClick = { sync = true })
+        ScreenLink(stringResource(R.string.sync_title), stringResource(R.string.sync_row_help), onClick = onSync)
         HorizontalDivider()
         BackupView()
         HorizontalDivider()

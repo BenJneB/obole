@@ -51,8 +51,17 @@ data class PushLine(
 }
 
 /**
- * Ce que la synchro enverrait. [already] : exemplaires déjà sur Numista ; [onlyOnNumista] : exemplaires présents
- * seulement sur Numista (jamais retirés) ; [withoutIssue] : exemplaires à envoyer sans millésime (atelier inconnu).
+ * Exemplaires d'Obole avec millésime comptés comme déjà sur Numista, où ils sont sans millésime (envoyés avant que
+ * l'année ou l'atelier soit connu) : millésime à compléter à la main sur numista.com. [issueId] : celui d'Obole.
+ */
+data class YearToFill(val typeId: Long, val issueId: Long, val quantity: Int, val labels: List<String>) {
+    val label: String get() = labels.distinct().joinToString(" · ")
+}
+
+/**
+ * Ce que la synchro enverrait. [already] : exemplaires déjà sur Numista (dont [yearsToFill]) ; [onlyOnNumista] :
+ * exemplaires présents seulement sur Numista (jamais retirés) ; [withoutIssue] : exemplaires à envoyer sans millésime
+ * (atelier ou année inconnus).
  */
 data class PushPlan(
     val lines: List<PushLine>,
@@ -60,6 +69,7 @@ data class PushPlan(
     val onlyOnNumista: Int,
     val unlinked: List<Unlinked>,
     val requestsUsed: Int = 0,
+    val yearsToFill: List<YearToFill> = emptyList(),
 ) {
     val pieces: Int get() = lines.sumOf { it.quantity }
     val withoutIssue: Int get() = lines.filter { it.unknownIssue }.sumOf { it.quantity }
@@ -86,12 +96,22 @@ fun gradeOf(condition: String?): String? = when (condition?.trim()?.uppercase())
 fun issueOf(row: SyncRow, issues: List<NumistaIssue>?): Long? {
     row.mintIssue?.let { return it }
     if (!needsIssues(row)) return row.coinIssue
-    return pickIssue(issues.orEmpty(), row.coinYear ?: return null, row.mintMark)
+    return pickIssue(issues.orEmpty(), row.coinYear ?: row.year ?: return null, row.mintMark)
 }
 
-/** Pièce dont le millésime se choisit dans les millésimes Numista de sa fiche (voir [issueOf]). */
-fun needsIssues(row: SyncRow): Boolean =
-    row.coinKey != null && row.mintIssue == null && (row.coinKind == CoinEntity.KIND_COMMEMORATIVE || row.hasMints)
+/**
+ * Objet dont le millésime se choisit dans les millésimes Numista de sa fiche (voir [issueOf]) : pièce du catalogue
+ * euro (commémo, ou pièce à ateliers dont la lettre n'est pas au catalogue), ou objet des onglets Pièces et Billets
+ * avec un N# et une année.
+ */
+fun needsIssues(row: SyncRow): Boolean = when {
+    row.coinKey != null -> row.mintIssue == null && (row.coinKind == CoinEntity.KIND_COMMEMORATIVE || row.hasMints)
+    row.typeKey != null -> false
+    else -> row.numistaId != null && row.year != null
+}
+
+/** Fiche Numista dont il faut lire les millésimes pour [row] (voir [needsIssues]). */
+fun issuesType(row: SyncRow): Long? = if (!needsIssues(row)) null else row.coinType ?: row.linkType ?: row.numistaId.takeIf { row.coinKey == null }
 
 /**
  * Frappe hors circulation d'après son commentaire Numista (BU, BE, coffret ou set, coincard, blister, plaquette) :
@@ -130,7 +150,7 @@ fun labelOf(row: SyncRow): String = when {
         row.coinCountry, row.coinYear?.toString(), row.coinCents?.let(::centsLabel), row.coinTitle, row.mintMark,
     ).joinToString(" ")
     row.typeKey != null -> listOfNotNull(row.typeCountry, row.typeCents?.let(::centsLabel), "(sans année)").joinToString(" ")
-    else -> row.numistaTitle ?: listOfNotNull(row.country, row.denomination, row.year?.toString()).joinToString(" ").ifEmpty { "Objet ${row.id}" }
+    else -> row.numistaTitle?.let { title -> listOfNotNull(title, row.year?.toString()).joinToString(" ") } ?: listOfNotNull(row.country, row.denomination, row.year?.toString()).joinToString(" ").ifEmpty { "Objet ${row.id}" }
 }
 
 /** Un objet de ma collection → exemplaires reliés à Numista, ou raison de ne pas pouvoir les envoyer. */
@@ -148,34 +168,65 @@ fun resolve(row: SyncRow, issues: Map<Long, List<NumistaIssue>>): Resolved {
             types.singleOrNull()?.let { OwnedPiece(it, null, row.quantity, grade, label) }
                 ?: Unlinked(label, row.quantity, null, if (types.isEmpty()) UnlinkedReason.NO_TYPE else UnlinkedReason.SEVERAL_TYPES)
         }
-        row.numistaId != null -> OwnedPiece(row.numistaId, null, row.quantity, grade, label)
+        row.numistaId != null -> {
+            // Année connue mais millésime introuvable (plusieurs ateliers…) : envoyé sans millésime, signalé
+            val issue = if (needsIssues(row)) issueOf(row, issues[row.numistaId]) else null
+            OwnedPiece(row.numistaId, issue, row.quantity, grade, label, unknownIssue = row.year != null && issue == null)
+        }
         else -> Unlinked(label, row.quantity, null, UnlinkedReason.NO_NUMISTA_ID)
     }
 }
 
 /**
  * Ajout seulement : par fiche et millésime, n'envoie que les exemplaires en plus de ceux déjà sur Numista ; ne
- * retire jamais rien. Relancer après un envoi complet ne donne plus aucune ligne. Un exemplaire Numista sans
- * millésime ne couvre pas un exemplaire Obole qui en a un, et inversement.
+ * retire ni ne modifie jamais rien. Relancer après un envoi complet ne donne plus aucune ligne.
+ *
+ * Rapprochements, sur ce qui reste de la même fiche après les millésimes identiques (pour ne jamais créer de doublon) :
+ * - un exemplaire Numista sans millésime couvre un exemplaire Obole qui en a un (année ou atelier ajouté après
+ *   l'envoi) : compté comme déjà sur Numista, millésime à compléter là-bas ([PushPlan.yearsToFill]) ;
+ * - un exemplaire Numista avec millésime couvre un exemplaire Obole sans année (Numista est plus précis). Pas un
+ *   exemplaire dont seul l'atelier est inconnu ([OwnedPiece.unknownIssue]) : son année peut différer.
  */
 fun planPush(owned: List<OwnedPiece>, remote: List<CollectedItem>, unlinked: List<Unlinked> = emptyList()): PushPlan {
-    val remoteCount = remote.groupBy { it.typeId to it.issueId }.mapValues { (_, items) -> items.sumOf { it.quantity } }
+    // Restes Numista par fiche et millésime, consommés au fil des rapprochements
+    val remoteLeft = remote.groupBy { it.typeId to it.issueId }.mapValues { (_, items) -> items.sumOf { it.quantity } }.toMutableMap()
+    fun take(key: Pair<Long, Long?>, wanted: Int): Int =
+        minOf(wanted, remoteLeft[key] ?: 0).also { if (it > 0) remoteLeft[key] = remoteLeft.getValue(key) - it }
+
     var already = 0
-    val lines = mutableListOf<PushLine>()
-    val groups = owned.groupBy { it.typeId to it.issueId }
-    for ((key, pieces) in groups) {
+    val toSend = mutableListOf<OwnedPiece>()
+    val toFill = mutableListOf<OwnedPiece>()
+    for ((typeId, ofType) in owned.groupBy { it.typeId }) {
         // Un exemplaire par entrée, dans l'ordre des objets : ceux déjà sur Numista sont les premiers
-        val each = pieces.flatMap { piece -> List(piece.quantity) { piece } }
-        val onNumista = (remoteCount[key] ?: 0).coerceAtMost(each.size)
-        already += onNumista
-        each.drop(onNumista).groupBy { it.grade }.forEach { (grade, rest) ->
-            lines += PushLine(key.first, key.second, grade, rest.size, rest.map { it.label }, rest.any { it.unknownIssue })
+        val left = ofType.groupBy { it.issueId }.flatMap { (issueId, pieces) ->
+            pieces.flatMap { piece -> List(piece.quantity) { piece } }.drop(take(typeId to issueId, pieces.sumOf { it.quantity }))
         }
+        already += ofType.sumOf { it.quantity } - left.size
+        val (withIssue, withoutIssue) = left.partition { it.issueId != null }
+        val filled = take(typeId to null, withIssue.size)
+        toFill += withIssue.take(filled)
+        toSend += withIssue.drop(filled)
+        val noYear = withoutIssue.filter { !it.unknownIssue }
+        var coveredNoYear = 0
+        remoteLeft.keys.filter { it.first == typeId && it.second != null }.sortedBy { it.second }.forEach { key ->
+            coveredNoYear += take(key, noYear.size - coveredNoYear)
+        }
+        already += filled + coveredNoYear
+        toSend += withoutIssue.filter { it.unknownIssue } + noYear.drop(coveredNoYear)
     }
-    val onlyOnNumista = remoteCount.entries.sumOf { (key, count) ->
-        (count - (groups[key]?.sumOf { it.quantity } ?: 0)).coerceAtLeast(0)
+    val lines = toSend.groupBy { Triple(it.typeId, it.issueId, it.grade) }.map { (key, rest) ->
+        PushLine(key.first, key.second, key.third, rest.size, rest.map { it.label }, rest.any { it.unknownIssue })
     }
-    return PushPlan(lines.sortedBy { it.label.lowercase() }, already, onlyOnNumista, unlinked)
+    val fills = toFill.groupBy { it.typeId to it.issueId!! }.map { (key, pieces) ->
+        YearToFill(key.first, key.second, pieces.size, pieces.map { it.label })
+    }
+    return PushPlan(
+        lines.sortedBy { it.label.lowercase() },
+        already,
+        remoteLeft.values.sum(),
+        unlinked,
+        yearsToFill = fills.sortedBy { it.label.lowercase() },
+    )
 }
 
 /**
@@ -194,7 +245,7 @@ class NumistaSync(
     suspend fun prepare(onProgress: (Int, Int) -> Unit = { _, _ -> }): PushPlan {
         var requests = 0
         val rows = dao.syncRows()
-        val issueTypes = rows.filter(::needsIssues).mapNotNull { it.coinType ?: it.linkType }.distinct()
+        val issueTypes = rows.mapNotNull(::issuesType).distinct()
         val cached = dao.issues(issueTypes).associateBy { it.typeId }
         val missing = issueTypes.filter { it !in cached }
         val fetched = mutableMapOf<Long, NumistaIssuesEntity>()

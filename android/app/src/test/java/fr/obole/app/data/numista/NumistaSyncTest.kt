@@ -8,6 +8,7 @@ import fr.obole.app.data.collection.CollectionRepository
 import fr.obole.app.data.db.ItemEntity
 import fr.obole.app.data.db.ObjectType
 import fr.obole.app.data.db.OboleDatabase
+import fr.obole.app.data.db.SyncRow
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
@@ -203,5 +204,59 @@ class NumistaSyncTest {
     @Test
     fun `etats Obole vers Numista`() {
         assertEquals(listOf("unc", "xf", "vf", "f", "vg", null, null), listOf("FDC", "SUP", "TTB", "TB", "B", "", null).map(::gradeOf))
+    }
+
+    private fun piece(issue: Long?, unknownIssue: Boolean = false, label: String = "10 F") = OwnedPiece(77, issue, 1, null, label, unknownIssue)
+    private fun onNumista(issue: Long?, quantity: Int = 1) = CollectedItem(77, issue, quantity)
+
+    @Test
+    fun `annee ajoutee apres envoi - pas renvoyee, millesime a completer`() {
+        val plan = planPush(listOf(piece(1971, label = "10 F 1971")), listOf(onNumista(null)))
+        assertTrue(plan.lines.isEmpty())
+        assertEquals(1, plan.already)
+        assertEquals(0, plan.onlyOnNumista)
+        assertEquals(listOf(YearToFill(77, 1971, 1, listOf("10 F 1971"))), plan.yearsToFill)
+    }
+
+    @Test
+    fun `deux annees pour un seul exemplaire Numista sans annee - un seul envoi`() {
+        val plan = planPush(listOf(piece(1971), piece(1978)), listOf(onNumista(null)))
+        assertEquals(1, plan.already)
+        assertEquals(1, plan.yearsToFill.sumOf { it.quantity })
+        assertEquals(1, plan.pieces)
+    }
+
+    @Test
+    fun `millesime identique prioritaire sur le rapprochement`() {
+        val plan = planPush(listOf(piece(1971), piece(null)), listOf(onNumista(1971), onNumista(null)))
+        assertTrue(plan.lines.isEmpty())
+        assertTrue(plan.yearsToFill.isEmpty())
+        assertEquals(2, plan.already)
+    }
+
+    @Test
+    fun `exemplaire Numista avec millesime couvre une piece Obole sans annee, pas une a atelier inconnu`() {
+        val noYear = planPush(listOf(piece(null)), listOf(onNumista(1971)))
+        assertTrue(noYear.lines.isEmpty())
+        assertEquals(0, noYear.onlyOnNumista)
+        val unknownMint = planPush(listOf(piece(null, unknownIssue = true)), listOf(onNumista(1971)))
+        assertEquals(1, unknownMint.pieces)
+        assertEquals(1, unknownMint.onlyOnNumista)
+    }
+
+    @Test
+    fun `objet de l'onglet Pieces avec annee - millesime choisi dans la fiche`() {
+        val row = SyncRow(
+            id = 1, quantity = 1, mintMark = null, objectType = ObjectType.COIN, country = "Belgique", denomination = "10 francs",
+            year = 1971, numistaId = 77, numistaTitle = "10 francs - Baudouin Ier", condition = null, coinKey = null, coinKind = null,
+            coinCountry = null, coinYear = null, coinCents = null, coinTitle = null, coinType = null, coinIssue = null, mintIssue = null,
+            hasMints = false, linkType = null, typeKey = null, typeCountry = null, typeCents = null, typeNumista = null, noteCondition = null,
+        )
+        assertEquals(77L, issuesType(row))
+        val issues = mapOf(77L to listOf(NumistaIssue(500, 1971, 1971), NumistaIssue(501, 1978, 1978)))
+        assertEquals(OwnedPiece(77, 500, 1, null, "10 francs - Baudouin Ier 1971"), resolve(row, issues))
+        assertEquals(OwnedPiece(77, null, 1, null, "10 francs - Baudouin Ier", unknownIssue = false), resolve(row.copy(year = null), issues))
+        assertEquals(null, issuesType(row.copy(year = null)))
+        assertTrue((resolve(row.copy(year = 1990), issues) as OwnedPiece).unknownIssue)
     }
 }

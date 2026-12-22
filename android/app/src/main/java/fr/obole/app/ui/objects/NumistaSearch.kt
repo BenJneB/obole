@@ -10,8 +10,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
@@ -215,22 +217,30 @@ internal fun ResultRow(type: NumistaType, round: Boolean, onClick: () -> Unit) {
 
 @Composable
 private fun DuplicateDialog(dup: Duplicate, onAddCopy: (Long) -> Unit, onOpen: (Long) -> Unit, onNew: () -> Unit, onDismiss: () -> Unit) {
-    val existing = dup.matches.existing.firstOrNull()
+    val existing = dup.matches.existing
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(dup.draft.numistaTitle ?: "N# ${dup.draft.numistaId}") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (existing != null) {
-                    val copies = dup.matches.existing.sumOf { it.quantity }
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (existing.isNotEmpty()) {
+                    val copies = existing.sumOf { it.quantity }
                     Text(pluralStringResource(R.plurals.already_owned, copies, copies))
-                    TextButton(onClick = { onAddCopy(existing.id) }) { Text(stringResource(R.string.add_copy)) }
-                    TextButton(onClick = { onOpen(existing.id) }) { Text(stringResource(R.string.open_existing)) }
+                }
+                // Une fiche par année (ou état…) : l'exemplaire ajouté prend l'année de la fiche choisie.
+                existing.forEach { item ->
+                    val year = item.year?.toString()
+                    TextButton(onClick = { onAddCopy(item.id) }) {
+                        Text(if (year != null) stringResource(R.string.add_copy_year, year) else stringResource(R.string.add_copy))
+                    }
+                    TextButton(onClick = { onOpen(item.id) }) {
+                        Text(if (year != null) stringResource(R.string.open_existing_year, year) else stringResource(R.string.open_existing))
+                    }
                 }
                 dup.matches.catalogKind?.let { kind ->
                     Text(stringResource(if (kind == CoinEntity.KIND_COMMEMORATIVE) R.string.in_catalog_commemo else R.string.in_catalog_euro))
                 }
-                TextButton(onClick = onNew) { Text(stringResource(R.string.add_anyway)) }
+                TextButton(onClick = onNew) { Text(stringResource(if (existing.isNotEmpty()) R.string.add_other_year else R.string.add_anyway)) }
             }
         },
         confirmButton = {},

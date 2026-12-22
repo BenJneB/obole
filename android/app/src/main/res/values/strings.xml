@@ -156,6 +156,9 @@
     </plurals>
     <string name="add_copy">Ajouter un exemplaire</string>
     <string name="open_existing">Ouvrir la fiche existante</string>
+    <string name="add_copy_year">Ajouter un exemplaire de %1$s</string>
+    <string name="open_existing_year">Ouvrir la fiche %1$s</string>
+    <string name="add_other_year">Nouvelle fiche (autre année, autre état…)</string>
     <string name="in_catalog_commemo">Cette pièce est au catalogue euro : ajoute-la plutôt depuis l\'onglet Commémo.</string>
     <string name="in_catalog_euro">Cette pièce est au catalogue euro : ajoute-la plutôt depuis l\'onglet Euro.</string>
     <string name="add_anyway">Créer une nouvelle fiche quand même</string>
@@ -241,7 +244,7 @@
     <!-- Synchro Numista (A7) -->
     <string name="sync_title">Synchro Numista</string>
     <string name="sync_row_help">Ajouter sur Numista ce qui n\'y est pas encore</string>
-    <string name="sync_help">Ajoute à ta collection Numista les pièces et billets d\'Obole qui n\'y sont pas encore. Rien n\'est jamais retiré ni modifié sur Numista. Comparer coûte 2 requêtes (plus, la première fois, une par fiche dont il faut lire les millésimes : commémos, pièces sans lettre d\'atelier) ; chaque envoi coûte 1 requête.</string>
+    <string name="sync_help">Ajoute à ta collection Numista les pièces et billets d\'Obole qui n\'y sont pas encore. Rien n\'est jamais retiré ni modifié sur Numista. Comparer coûte 2 requêtes (plus, la première fois, une par fiche dont il faut lire les millésimes : commémos, pièces sans lettre d\'atelier, pièces et billets avec une année) ; chaque envoi coûte 1 requête.</string>
     <string name="sync_no_key">Saisis d\'abord ta clé API Numista dans Réglages.</string>
     <string name="sync_compare">Comparer avec Numista</string>
     <string name="sync_compare_again">Comparer à nouveau</string>
@@ -250,7 +253,7 @@
     <string name="sync_nothing">Rien à envoyer : Numista a déjà tout ce qui est relié.</string>
     <string name="sync_already">Déjà sur Numista : %1$d</string>
     <string name="sync_only_numista">Seulement sur Numista (gardés) : %1$d</string>
-    <string name="sync_without_issue">Envoyés sans millésime (atelier inconnu) : %1$d</string>
+    <string name="sync_without_issue">Envoyés sans millésime (atelier ou millésime introuvable) : %1$d</string>
     <string name="sync_requests">Requêtes utilisées par la comparaison : %1$d</string>
     <string name="sync_send_all">Tout envoyer</string>
     <string name="sync_send_one">Envoyer</string>
@@ -267,6 +270,9 @@
     <string name="sync_issue">millésime %1$d</string>
     <string name="sync_no_issue">sans millésime</string>
     <string name="sync_no_grade">état non précisé</string>
+    <string name="sync_years_to_fill">Déjà sur Numista, millésime à compléter : %1$d</string>
+    <string name="sync_years_to_fill_help">Envoyés sans année (ou sans atelier) puis complétés dans Obole. Pas renvoyés pour ne pas créer de doublon : ajoute le millésime à la main dans ta collection sur numista.com.</string>
+    <string name="sync_fill_detail">N# %1$d · millésime %2$d</string>
     <string name="sync_unlinked">Sans fiche Numista (non envoyés) : %1$d</string>
     <string name="sync_reason_no_type">pas de fiche Numista au catalogue</string>
     <string name="sync_reason_several">type couvrant plusieurs fiches : place-le sur une année</string>

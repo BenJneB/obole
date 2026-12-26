@@ -6,6 +6,8 @@
     <string name="tab_coins">Pièces</string>
     <string name="tab_banknotes">Billets</string>
     <string name="tab_settings">Réglages</string>
+    <string name="tab_stats">Stats</string>
+    <string name="exit_hint">Appuie encore sur retour pour quitter</string>
     <string name="title_euro">Euro courant</string>
     <string name="title_commemo">2 € commémoratives</string>
     <string name="title_coins">Autres pièces</string>
@@ -280,4 +282,87 @@
     <string name="sync_link">Relier</string>
     <string name="sync_link_title">Choisir la fiche Numista</string>
     <string name="sync_linked">Fiche reliée. Compare à nouveau pour l\'inclure.</string>
+    <plurals name="stats_map_summary">
+        <item quantity="one">%1$d pays. Deux doigts pour zoomer, double toucher pour zoomer ou revenir.</item>
+        <item quantity="many">%1$d de pays. Deux doigts pour zoomer, double toucher pour zoomer ou revenir.</item>
+        <item quantity="other">%1$d pays. Deux doigts pour zoomer, double toucher pour zoomer ou revenir.</item>
+    </plurals>
+    <string name="stats_map_world">Monde</string>
+    <string name="stats_map_europe">Europe</string>
+    <string name="stats_map_hint">Touche un pays pour voir ses exemplaires.</string>
+    <plurals name="stats_map_country">
+        <item quantity="one">%1$s : %2$d exemplaire</item>
+        <item quantity="many">%1$s : %2$d d\'exemplaires</item>
+        <item quantity="other">%1$s : %2$d exemplaires</item>
+    </plurals>
+    <plurals name="stats_unplaced">
+        <item quantity="one">%1$d exemplaire sans pays reconnu (saisie libre sans fiche Numista, émetteur hors carte).</item>
+        <item quantity="many">%1$d d\'exemplaires sans pays reconnu (saisie libre sans fiche Numista, émetteur hors carte).</item>
+        <item quantity="other">%1$d exemplaires sans pays reconnu (saisie libre sans fiche Numista, émetteur hors carte).</item>
+    </plurals>
+    <string name="stats_timeline_empty">Aucun exemplaire daté.</string>
+    <string name="stats_timeline_hint">Touche une colonne pour son détail.</string>
+    <string name="stats_timeline_drill">Touche-la à nouveau pour voir ses années.</string>
+    <string name="stats_timeline_back">← Toutes les décennies</string>
+    <string name="stats_decade">Années %1$d</string>
+    <plurals name="stats_bar_total">
+        <item quantity="one">%1$s : %2$d exemplaire</item>
+        <item quantity="many">%1$s : %2$d d\'exemplaires</item>
+        <item quantity="other">%1$s : %2$d exemplaires</item>
+    </plurals>
+    <plurals name="stats_undated">
+        <item quantity="one">%1$d exemplaire sans année (types euro « sans année », fiches sans année).</item>
+        <item quantity="many">%1$d d\'exemplaires sans année (types euro « sans année », fiches sans année).</item>
+        <item quantity="other">%1$d exemplaires sans année (types euro « sans année », fiches sans année).</item>
+    </plurals>
+    <string name="records_empty">Pas encore de pièce dans la collection.</string>
+    <string name="stats_page_numbers">Chiffres</string>
+    <string name="stats_page_records">Records</string>
+    <string name="stats_page_map">Carte</string>
+    <string name="stats_page_timeline">Frise</string>
+    <string name="record_oldest">La plus ancienne</string>
+    <string name="record_newest">La plus récente</string>
+    <string name="record_lightest">La plus légère</string>
+    <string name="record_heaviest">La plus lourde</string>
+    <string name="record_smallest">La plus petite</string>
+    <string name="record_largest">La plus grande</string>
+    <string name="record_most_copies">Le plus d\'exemplaires</string>
+    <string name="record_most_valuable">La plus chère (estimation)</string>
+    <plurals name="record_ties">
+        <item quantity="one">+ %1$d autre à égalité</item>
+        <item quantity="many">+ %1$d d\'autres à égalité</item>
+        <item quantity="other">+ %1$d autres à égalité</item>
+    </plurals>
+    <plurals name="specs_missing">
+        <item quantity="one">Poids et diamètre inconnus pour %1$d fiche Numista des onglets Pièces et Billets.</item>
+        <item quantity="many">Poids et diamètre inconnus pour %1$d de fiches Numista des onglets Pièces et Billets.</item>
+        <item quantity="other">Poids et diamètre inconnus pour %1$d fiches Numista des onglets Pièces et Billets.</item>
+    </plurals>
+    <plurals name="specs_fill">
+        <item quantity="one">Compléter depuis Numista (%1$d requête)</item>
+        <item quantity="many">Compléter depuis Numista (%1$d de requêtes)</item>
+        <item quantity="other">Compléter depuis Numista (%1$d requêtes)</item>
+    </plurals>
+    <plurals name="missing_year">
+        <item quantity="one">%1$d exemplaire sans année</item>
+        <item quantity="many">%1$d d\'exemplaires sans année</item>
+        <item quantity="other">%1$d exemplaires sans année</item>
+    </plurals>
+    <plurals name="missing_weight">
+        <item quantity="one">%1$d exemplaire sans poids</item>
+        <item quantity="many">%1$d d\'exemplaires sans poids</item>
+        <item quantity="other">%1$d exemplaires sans poids</item>
+    </plurals>
+    <plurals name="missing_size">
+        <item quantity="one">%1$d exemplaire sans diamètre</item>
+        <item quantity="many">%1$d d\'exemplaires sans diamètre</item>
+        <item quantity="other">%1$d exemplaires sans diamètre</item>
+    </plurals>
+    <plurals name="missing_value">
+        <item quantity="one">%1$d exemplaire sans valeur estimée</item>
+        <item quantity="many">%1$d d\'exemplaires sans valeur estimée</item>
+        <item quantity="other">%1$d exemplaires sans valeur estimée</item>
+    </plurals>
+    <string name="stats_map_fullscreen">⛶ Plein écran</string>
+    <string name="stats_map_close">✕ Fermer</string>
 </resources>

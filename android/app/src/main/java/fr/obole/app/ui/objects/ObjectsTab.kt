@@ -23,6 +23,7 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -93,7 +94,7 @@ private val FiltersSaver = jsonSaver(ObjectFilters.serializer())
  * pays (CoinSection).
  */
 @Composable
-fun ObjectsTab(objectType: String) {
+fun ObjectsTab(objectType: String, openId: Long? = null, onOpened: () -> Unit = {}) {
     val repo = LocalContext.current.appContainer.objects
     val scope = rememberCoroutineScope()
     var screen by rememberSaveable { mutableStateOf(Screen.List) }
@@ -122,6 +123,21 @@ fun ObjectsTab(objectType: String) {
     }
 
     BackHandler(enabled = screen == Screen.Search, onBack = ::showList)
+    // Fiche demandée depuis un autre onglet (records des Stats) : ouverte une fois, puis la demande est effacée.
+    // Une saisie en cours non enregistrée reste affichée plutôt que d'être perdue.
+    LaunchedEffect(openId) {
+        val id = openId ?: return@LaunchedEffect
+        val open = editing
+        if (open != null && open.draft != open.initial) {
+            screen = Screen.Edit
+        } else {
+            repo.draft(id)?.let { draft ->
+                if (objectType == ObjectType.COIN) coinSection = CoinSection.of(draft.currency)
+                edit(draft, draft.photos)
+            }
+        }
+        onOpened()
+    }
     val current = editing
     when {
         screen == Screen.Search -> screens.SaveableStateProvider(Screen.Search.name) {

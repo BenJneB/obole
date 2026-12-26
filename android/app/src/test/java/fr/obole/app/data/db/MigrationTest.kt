@@ -129,6 +129,38 @@ class MigrationTest {
         assertEquals(2, db.numistaDao().syncRows().single().quantity)
     }
 
+    @Test
+    fun `version 5 - collection gardee, caracteristiques vides, a lire sur Numista`() = runBlocking {
+        createDatabase(5) {
+            it.execSQL("INSERT INTO items (quantity, objectType, numistaId, year, createdAt, updatedAt) VALUES (1, 'coin', 929, 1985, 1, 1)")
+        }
+        val db = open()
+        assertEquals(1985, db.collectionDao().all().single().year)
+        assertEquals(listOf(929L), db.objectDao().specsMissing().first())
+        db.numistaDao().putSpecs(listOf(NumistaSpecsEntity(929, 3.75, 22.0, "Laiton", 5)))
+        assertEquals(emptyList<Long>(), db.objectDao().specsMissing().first())
+    }
+
+    @Test
+    fun `version 6 - caracteristiques deplacees par fiche Numista, objets et photos gardes`() = runBlocking {
+        createDatabase(6) {
+            val insert = "INSERT INTO items (quantity, objectType, numistaId, weight, diameter, composition, specsAt, createdAt, updatedAt) VALUES "
+            it.execSQL(insert + "(1, 'coin', 929, 3.75, 22.0, 'Laiton', 5, 1, 1)")
+            it.execSQL(insert + "(2, 'coin', 929, 3.75, 22.0, 'Laiton', 5, 1, 1)")
+            it.execSQL(insert + "(1, 'banknote', 42, NULL, NULL, NULL, 7, 1, 1)")
+            it.execSQL(insert + "(1, 'coin', 77, NULL, NULL, NULL, NULL, 1, 1)")
+            it.execSQL("INSERT INTO photos (itemId, side, path, createdAt) VALUES (1, 'obverse', 'photos/a.jpg', 1)")
+        }
+        val db = open()
+        assertEquals(listOf(1, 2, 1, 1), db.collectionDao().all().map { it.quantity })
+        assertEquals(
+            listOf(NumistaSpecsEntity(42, null, null, null, 7), NumistaSpecsEntity(929, 3.75, 22.0, "Laiton", 5)),
+            db.numistaDao().allSpecs(),
+        )
+        assertEquals(listOf(77L), db.objectDao().specsMissing().first())
+        assertEquals(listOf("photos/a.jpg"), db.objectDao().photoPaths())
+    }
+
     private companion object {
         const val DB = "migration-test.db"
     }

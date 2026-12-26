@@ -75,7 +75,14 @@ data class NumistaTypeDetail(
     val value: NumistaValue? = null,
     val obverse: NumistaSide? = null,
     val reverse: NumistaSide? = null,
+    /** Poids (g) et diamètre ou taille (mm) ; métal : [NumistaComposition.text]. */
+    val weight: Double? = null,
+    val size: Double? = null,
+    val composition: NumistaComposition? = null,
 )
+
+@Serializable
+data class NumistaComposition(val text: String? = null)
 
 /** Un millésime d'une fiche (GET /types/{id}/issues) : seulement ce qui sert à le reconnaître. */
 @Serializable
@@ -151,6 +158,15 @@ class NumistaClient(
 
     suspend fun type(id: Long): NumistaTypeDetail =
         decode(send(get(api("types", id.toString()).addQueryParameter("lang", LANG).build())), NumistaTypeDetail.serializer())
+
+    /** Comme [type], mais null si la fiche a disparu (404) ; les autres erreurs passent. */
+    suspend fun typeOrNull(id: Long): NumistaTypeDetail? =
+        try {
+            type(id)
+        } catch (e: NumistaException.Http) {
+            if (e.code != 404) throw e
+            null
+        }
 
     /** Millésimes d'une fiche, JSON brut (gardé en cache tel quel par la synchro) ; voir [parseIssues]. */
     suspend fun issuesJson(typeId: Long): String =

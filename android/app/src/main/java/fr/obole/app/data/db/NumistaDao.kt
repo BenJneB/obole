@@ -78,4 +78,13 @@ interface NumistaDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun putIssues(issues: NumistaIssuesEntity)
+
+    @Query("SELECT * FROM numista_specs WHERE typeId = :typeId")
+    suspend fun specs(typeId: Long): NumistaSpecsEntity?
+
+    @Query("SELECT * FROM numista_specs ORDER BY typeId")
+    suspend fun allSpecs(): List<NumistaSpecsEntity>
+
+    @Upsert
+    suspend fun putSpecs(specs: List<NumistaSpecsEntity>)
 }

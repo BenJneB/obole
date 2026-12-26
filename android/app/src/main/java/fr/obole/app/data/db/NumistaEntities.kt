@@ -2,6 +2,8 @@ package fr.obole.app.data.db
 
 import androidx.room.Entity
 import androidx.room.PrimaryKey
+import fr.obole.app.data.numista.NumistaTypeDetail
+import kotlinx.serialization.Serializable
 
 /**
  * Fiche Numista choisie à la main pour une pièce du catalogue qui n'en a pas (commémos non reliées en A1), par sa
@@ -25,3 +27,29 @@ data class NumistaIssuesEntity(
     val json: String,
     val fetchedAt: Long,
 )
+
+/**
+ * Caractéristiques d'une fiche Numista (autres pièces et billets) : poids (g), diamètre ou taille (mm), métal. Une
+ * ligne par fiche lue, même sans caractéristiques (billet, fiche disparue) : elle n'est plus à relire. Sauvegardée,
+ * car chaque lecture coûte une requête du quota.
+ */
+@Serializable
+@Entity(tableName = "numista_specs")
+data class NumistaSpecsEntity(
+    @PrimaryKey val typeId: Long,
+    val weight: Double?,
+    val diameter: Double?,
+    val composition: String?,
+    val fetchedAt: Long,
+) {
+    companion object {
+        /** Ce que l'appli garde du détail [detail] (null : fiche disparue) : valeurs connues (> 0), métal non vide. */
+        fun of(typeId: Long, detail: NumistaTypeDetail?, now: Long) = NumistaSpecsEntity(
+            typeId,
+            detail?.weight?.takeIf { it > 0 },
+            detail?.size?.takeIf { it > 0 },
+            detail?.composition?.text?.trim()?.ifEmpty { null },
+            now,
+        )
+    }
+}

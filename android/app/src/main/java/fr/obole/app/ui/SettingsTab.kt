@@ -36,35 +36,27 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.obole.app.R
 import fr.obole.app.appContainer
 import fr.obole.app.currentMonth
-import fr.obole.app.ui.stats.StatsScreen
 import kotlinx.coroutines.launch
 
-/** Onglet Réglages : statistiques, variétés, clé Numista et synchro, export et sauvegarde, import Eurik, version. */
+/** Réglages (engrenage en haut à droite) : variétés, clé Numista et synchro, export et sauvegarde, import Eurik, version. */
 @Composable
 fun SettingsTab() {
-    var stats by rememberSaveable { mutableStateOf(false) }
     var sync by rememberSaveable { mutableStateOf(false) }
-    // Défilement des réglages gardé au retour des statistiques ou de la synchro (déclaré avant les retours anticipés)
+    // Défilement des réglages gardé au retour de la synchro (déclaré avant les retours anticipés)
     val screens = rememberSaveableStateHolder()
-    BackHandler(enabled = stats || sync) { stats = false; sync = false }
-    if (stats) {
-        StatsScreen(onBack = { stats = false })
-        return
-    }
+    BackHandler(enabled = sync) { sync = false }
     if (sync) {
         NumistaSyncScreen(onBack = { sync = false })
         return
     }
-    screens.SaveableStateProvider("settings") { SettingsList(onStats = { stats = true }, onSync = { sync = true }) }
+    screens.SaveableStateProvider("settings") { SettingsList(onSync = { sync = true }) }
 }
 
 @Composable
-private fun SettingsList(onStats: () -> Unit, onSync: () -> Unit) {
+private fun SettingsList(onSync: () -> Unit) {
     val context = LocalContext.current
     val version = remember { context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty() }
     Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        ScreenLink(stringResource(R.string.stats_title), onClick = onStats)
-        HorizontalDivider()
         VariantsSetting()
         HorizontalDivider()
         NumistaKeySetting()

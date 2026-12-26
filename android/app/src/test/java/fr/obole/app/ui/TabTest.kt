@@ -5,8 +5,9 @@ import org.junit.Test
 
 class TabTest {
     @Test
-    fun `cinq onglets dans l'ordre de la barre`() {
-        assertEquals(listOf("Euro", "Commemo", "Coins", "Banknotes", "Settings"), Tab.entries.map { it.name })
+    fun `cinq onglets dans l'ordre de la barre, reglages a part`() {
+        assertEquals(listOf("Euro", "Commemo", "Coins", "Banknotes", "Stats"), Tab.bar.map { it.name })
+        assertEquals(Tab.Settings, Tab.fromName("Settings"))
     }
 
     @Test

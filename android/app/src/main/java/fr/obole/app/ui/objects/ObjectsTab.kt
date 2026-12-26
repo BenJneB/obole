@@ -23,6 +23,7 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -30,6 +31,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -92,7 +94,7 @@ private val FiltersSaver = jsonSaver(ObjectFilters.serializer())
  * pays (CoinSection).
  */
 @Composable
-fun ObjectsTab(objectType: String) {
+fun ObjectsTab(objectType: String, openId: Long? = null, onOpened: () -> Unit = {}) {
     val repo = LocalContext.current.appContainer.objects
     val scope = rememberCoroutineScope()
     var screen by rememberSaveable { mutableStateOf(Screen.List) }
@@ -100,6 +102,8 @@ fun ObjectsTab(objectType: String) {
     val section = coinSection.takeIf { objectType == ObjectType.COIN }
     var editing by rememberSaveable(stateSaver = EditingSaver) { mutableStateOf<Editing?>(null) }
     var search by rememberSaveable(stateSaver = SearchSaver) { mutableStateOf(SearchState()) }
+    // Défilement de la liste et des résultats gardé pendant qu'une fiche est ouverte
+    val screens = rememberSaveableStateHolder()
 
     fun edit(draft: ObjectDraft, original: Map<String, String> = emptyMap(), fromSearch: Boolean = false) {
         editing = Editing(draft, draft, original, fromSearch)
@@ -109,6 +113,7 @@ fun ObjectsTab(objectType: String) {
     // Recherche vidée en revenant à la liste : ses résultats ne servent qu'au retour depuis une fiche
     fun showList() {
         search = SearchState()
+        screens.removeState(Screen.Search.name)
         screen = Screen.List
     }
 
@@ -118,17 +123,34 @@ fun ObjectsTab(objectType: String) {
     }
 
     BackHandler(enabled = screen == Screen.Search, onBack = ::showList)
+    // Fiche demandée depuis un autre onglet (records des Stats) : ouverte une fois, puis la demande est effacée.
+    // Une saisie en cours non enregistrée reste affichée plutôt que d'être perdue.
+    LaunchedEffect(openId) {
+        val id = openId ?: return@LaunchedEffect
+        val open = editing
+        if (open != null && open.draft != open.initial) {
+            screen = Screen.Edit
+        } else {
+            repo.draft(id)?.let { draft ->
+                if (objectType == ObjectType.COIN) coinSection = CoinSection.of(draft.currency)
+                edit(draft, draft.photos)
+            }
+        }
+        onOpened()
+    }
     val current = editing
     when {
-        screen == Screen.Search -> NumistaSearch(
-            objectType = objectType,
-            section = section,
-            state = search,
-            onState = { search = it },
-            onPick = { edit(it, fromSearch = true) },
-            onOpen = { id -> scope.launch { repo.draft(id)?.let { edit(it, it.photos, fromSearch = true) } } },
-            onDone = ::showList,
-        )
+        screen == Screen.Search -> screens.SaveableStateProvider(Screen.Search.name) {
+            NumistaSearch(
+                objectType = objectType,
+                section = section,
+                state = search,
+                onState = { search = it },
+                onPick = { edit(it, fromSearch = true) },
+                onOpen = { id -> scope.launch { repo.draft(id)?.let { edit(it, it.photos, fromSearch = true) } } },
+                onDone = ::showList,
+            )
+        }
         screen == Screen.Edit && current != null -> ObjectEditor(
             draft = current.draft,
             initial = current.initial,
@@ -136,13 +158,15 @@ fun ObjectsTab(objectType: String) {
             onChange = { editing = current.copy(draft = it) },
             onClose = ::closeEditor,
         )
-        else -> ObjectList(
-            objectType = objectType,
-            section = section,
-            onSection = { coinSection = it },
-            onAdd = { screen = Screen.Search },
-            onOpen = { id -> scope.launch { repo.draft(id)?.let { edit(it, it.photos) } } },
-        )
+        else -> screens.SaveableStateProvider(Screen.List.name) {
+            ObjectList(
+                objectType = objectType,
+                section = section,
+                onSection = { coinSection = it },
+                onAdd = { screen = Screen.Search },
+                onOpen = { id -> scope.launch { repo.draft(id)?.let { edit(it, it.photos) } } },
+            )
+        }
     }
 }
 

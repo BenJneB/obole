@@ -15,7 +15,11 @@ enum class ObjectSort { Recent, Country, Year, Value }
 enum class CoinSection {
     Euro, World;
 
-    fun keeps(row: ObjectRow): Boolean = isEuroCurrency(row.currency) == (this == Euro)
+    fun keeps(row: ObjectRow): Boolean = of(row.currency) == this
+
+    companion object {
+        fun of(currency: String?): CoinSection = if (isEuroCurrency(currency)) Euro else World
+    }
 }
 
 /** Nom Numista de la monnaie euro. */

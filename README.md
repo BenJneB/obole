@@ -52,7 +52,7 @@ dépendances sont installés par uv, aux versions de `backend/uv.lock`.
    uv run --project backend python scripts/build_euro_catalog.py --max-requests 300
    uv run --project backend python scripts/build_euro_catalog.py --max-requests 0     # cache seul, 0 requête
    ```
-   - Les réponses Numista sont en cache (90 jours, `data/obole.sqlite3`) : relancer ne redemande que ce qui manque.
+   - Les réponses Numista sont en cache (`data/obole.sqlite3` ; 90 jours, 2 ans pour les millésimes des types qui ne sont plus frappés) : relancer ne redemande que ce qui manque.
    - Le script s'arrête proprement au plafond ou au quota du mois ; relancé, il reprend où il en était.
 3. Résultat : `android/app/src/main/assets/euro_catalog.json` et le rapport `data/eurik/catalog-report.txt`.
 4. Publie un nouvel APK : l'appli fusionne le catalogue au démarrage, sans jamais retirer une pièce de ma collection.

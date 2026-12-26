@@ -5,8 +5,12 @@ import fr.obole.app.data.db.ItemEntity
 import fr.obole.app.data.db.ObjectRow
 import fr.obole.app.data.db.OboleDatabase
 import fr.obole.app.data.db.PhotoEntity
+import fr.obole.app.data.numista.NumistaClient
+import fr.obole.app.data.db.NumistaSpecsEntity
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 
 /** Ce qu'on sait déjà d'une fiche Numista avant de l'ajouter : objets existants, pièce du catalogue euro. */
 data class NumistaMatches(val existing: List<ItemEntity>, val catalogKind: String?)
@@ -21,6 +25,7 @@ class ObjectRepository(
     private val now: () -> Long = System::currentTimeMillis,
 ) {
     private val dao get() = db.objectDao()
+    private val numista get() = db.numistaDao()
 
     fun objects(objectType: String): Flow<List<ObjectRow>> = dao.objects(objectType)
 
@@ -32,7 +37,7 @@ class ObjectRepository(
     /** La fiche d'un objet enregistré, avec ses photos ; null s'il n'existe plus. */
     suspend fun draft(id: Long): ObjectDraft? {
         val item = dao.item(id) ?: return null
-        return ObjectDraft.from(item, dao.photos(id).associate { it.side to it.path })
+        return ObjectDraft.from(item, dao.photos(id).associate { it.side to it.path }, item.numistaId?.let { numista.specs(it) })
     }
 
     /**
@@ -45,10 +50,10 @@ class ObjectRepository(
             val id = if (draft.id == 0L) {
                 dao.insert(draft.toEntity(createdAt = time, updatedAt = time))
             } else {
-                val createdAt = dao.item(draft.id)?.createdAt ?: time
-                dao.update(draft.toEntity(createdAt = createdAt, updatedAt = time))
+                dao.update(draft.toEntity(createdAt = dao.item(draft.id)?.createdAt ?: time, updatedAt = time))
                 draft.id
             }
+            draft.specs?.let { numista.putSpecs(listOf(it)) }
             val stored = dao.photos(id).associateBy { it.side }
             for (side in ObjectDraft.SIDES) {
                 val path = draft.photos[side]
@@ -85,6 +90,40 @@ class ObjectRepository(
     /** Doublons d'une fiche Numista : objets déjà reliés, et pièce du catalogue euro de même N#. */
     suspend fun matches(numistaId: Long) = NumistaMatches(dao.byNumistaId(numistaId), dao.catalogKind(numistaId))
 
+    /** Fiches Numista dont le poids et le diamètre restent à lire (bouton « Compléter » de l'écran Stats). */
+    fun specsMissing() = dao.specsMissing()
+
+    /**
+     * Lit sur Numista le poids, le diamètre et le métal de chaque fiche de [numistaIds] (une requête chacune) et les
+     * enregistre par fiche, par lots de [SPECS_BATCH] (appli tuée en route : peu de perdu). Fiche disparue (404) : lue
+     * sans caractéristiques. S'arrête à la première
+     * autre erreur (quota, réseau) : ce qui est lu reste enregistré, la suite se fera plus tard. [onProgress] (fait,
+     * total).
+     */
+    suspend fun fillSpecs(numistaIds: List<Long>, client: NumistaClient, onProgress: (Int, Int) -> Unit = { _, _ -> }) {
+        val read = mutableListOf<NumistaSpecsEntity>()
+        // Par lots : chaque écriture fait recalculer les écrans ouverts. Même après une erreur ou une annulation
+        suspend fun store() = withContext(NonCancellable) {
+            if (read.isNotEmpty()) numista.putSpecs(read.toList())
+            read.clear()
+        }
+        try {
+            numistaIds.forEachIndexed { index, id ->
+                onProgress(index, numistaIds.size)
+                // Fiche disparue (404) : marquée lue, sans caractéristiques, pour ne pas bloquer les suivantes
+                read += NumistaSpecsEntity.of(id, client.typeOrNull(id), now())
+                if (read.size >= SPECS_BATCH) store()
+            }
+            onProgress(numistaIds.size, numistaIds.size)
+        } finally {
+            store()
+        }
+    }
+
     /** Photos sans objet, de plus d'un jour : effacées (au démarrage). */
     suspend fun deleteOrphanPhotos(): Int = photos.deleteOrphans(dao.photoPaths().toSet())
+
+    private companion object {
+        const val SPECS_BATCH = 10
+    }
 }

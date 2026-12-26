@@ -76,6 +76,28 @@ interface NumistaDao {
     @Query("SELECT * FROM numista_issues WHERE typeId IN (:typeIds)")
     suspend fun issues(typeIds: List<Long>): List<NumistaIssuesEntity>
 
+    /** Parmi [typeIds], les fiches dont les millésimes sont déjà lus. */
+    @Query("SELECT typeId FROM numista_issues WHERE typeId IN (:typeIds)")
+    suspend fun issuesRead(typeIds: List<Long>): List<Long>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun putIssues(issues: NumistaIssuesEntity)
+
+    @Query("SELECT * FROM numista_cache WHERE `key` = :key")
+    suspend fun cached(key: String): NumistaCacheEntity?
+
+    @Upsert
+    suspend fun putCached(entry: NumistaCacheEntity)
+
+    @Query("DELETE FROM numista_cache WHERE fetchedAt < :before")
+    suspend fun purgeCached(before: Long)
+
+    @Query("SELECT * FROM numista_specs WHERE typeId = :typeId")
+    suspend fun specs(typeId: Long): NumistaSpecsEntity?
+
+    @Query("SELECT * FROM numista_specs ORDER BY typeId")
+    suspend fun allSpecs(): List<NumistaSpecsEntity>
+
+    @Upsert
+    suspend fun putSpecs(specs: List<NumistaSpecsEntity>)
 }

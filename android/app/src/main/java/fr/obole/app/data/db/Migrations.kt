@@ -69,5 +69,50 @@ private val MIGRATION_3_4 = object : Migration(3, 4) {
     }
 }
 
+/**
+ * 6 → 7 : poids, diamètre et métal passent des objets (`items`) à leur fiche Numista (`numista_specs`, une ligne par
+ * fiche) : ce sont des données de la fiche, pas de l'exemplaire. Les caractéristiques déjà lues sont gardées. Table
+ * `items` recréée (comme en 3 → 4) ; ses photos, effacées en cascade si les clés étrangères sont actives, sont
+ * remises telles quelles. SQL repris de app/schemas/.../7.json.
+ */
+private val MIGRATION_6_7 = object : Migration(6, 7) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `numista_specs` (`typeId` INTEGER NOT NULL, `weight` REAL, `diameter` REAL, " +
+                "`composition` TEXT, `fetchedAt` INTEGER NOT NULL, PRIMARY KEY(`typeId`))",
+        )
+        db.execSQL(
+            """
+            INSERT OR IGNORE INTO numista_specs (typeId, weight, diameter, composition, fetchedAt)
+            SELECT numistaId, weight, diameter, composition, specsAt FROM items
+            WHERE numistaId IS NOT NULL AND specsAt IS NOT NULL ORDER BY specsAt DESC
+            """.trimIndent(),
+        )
+
+        db.execSQL("CREATE TEMP TABLE photos_keep AS SELECT * FROM photos")
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `items_new` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `quantity` INTEGER NOT NULL, " +
+                "`euroCoinId` INTEGER, `mintMark` TEXT, `euroTypeKey` TEXT, `objectType` TEXT NOT NULL DEFAULT 'coin', " +
+                "`country` TEXT, `issuerCode` TEXT, `denomination` TEXT, `currency` TEXT, `year` INTEGER, `numistaId` INTEGER, " +
+                "`numistaTitle` TEXT, `numistaUrl` TEXT, `obverseThumb` TEXT, `reverseThumb` TEXT, `condition` TEXT, " +
+                "`acquiredDate` TEXT, `acquiredPrice` REAL, `estimatedValue` REAL, `storageLocation` TEXT, `notes` TEXT, " +
+                "`tags` TEXT, `createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, " +
+                "FOREIGN KEY(`euroCoinId`) REFERENCES `euro_coins`(`id`) ON UPDATE NO ACTION ON DELETE NO ACTION )",
+        )
+        val columns = "id, quantity, euroCoinId, mintMark, euroTypeKey, objectType, country, issuerCode, denomination, " +
+            "currency, year, numistaId, numistaTitle, numistaUrl, obverseThumb, reverseThumb, condition, acquiredDate, " +
+            "acquiredPrice, estimatedValue, storageLocation, notes, tags, createdAt, updatedAt"
+        db.execSQL("INSERT INTO items_new ($columns) SELECT $columns FROM items")
+        db.execSQL("DROP TABLE items")
+        db.execSQL("ALTER TABLE items_new RENAME TO items")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_items_euroCoinId` ON `items` (`euroCoinId`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_items_euroTypeKey` ON `items` (`euroTypeKey`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_items_objectType` ON `items` (`objectType`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_items_numistaId` ON `items` (`numistaId`)")
+        db.execSQL("INSERT OR IGNORE INTO photos SELECT * FROM photos_keep")
+        db.execSQL("DROP TABLE photos_keep")
+    }
+}
+
 /** Migrations écrites à la main (les autres sont des AutoMigration, déclarées dans OboleDatabase). */
-val MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_3_4)
+val MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_3_4, MIGRATION_6_7)

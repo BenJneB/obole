@@ -26,6 +26,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -34,33 +35,32 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.obole.app.R
 import fr.obole.app.appContainer
-import fr.obole.app.currentMonth
-import fr.obole.app.ui.stats.StatsScreen
+import fr.obole.app.data.numista.NumistaQuota
 import kotlinx.coroutines.launch
 
-/** Onglet Réglages : statistiques, variétés, clé Numista et synchro, export et sauvegarde, import Eurik, version. */
+/** Réglages (engrenage en haut à droite) : variétés, clé Numista et synchro, export et sauvegarde, import Eurik, version. */
 @Composable
 fun SettingsTab() {
-    var stats by rememberSaveable { mutableStateOf(false) }
     var sync by rememberSaveable { mutableStateOf(false) }
-    BackHandler(enabled = stats || sync) { stats = false; sync = false }
-    if (stats) {
-        StatsScreen(onBack = { stats = false })
-        return
-    }
+    // Défilement des réglages gardé au retour de la synchro (déclaré avant les retours anticipés)
+    val screens = rememberSaveableStateHolder()
+    BackHandler(enabled = sync) { sync = false }
     if (sync) {
         NumistaSyncScreen(onBack = { sync = false })
         return
     }
+    screens.SaveableStateProvider("settings") { SettingsList(onSync = { sync = true }) }
+}
+
+@Composable
+private fun SettingsList(onSync: () -> Unit) {
     val context = LocalContext.current
     val version = remember { context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty() }
     Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        ScreenLink(stringResource(R.string.stats_title), onClick = { stats = true })
-        HorizontalDivider()
         VariantsSetting()
         HorizontalDivider()
         NumistaKeySetting()
-        ScreenLink(stringResource(R.string.sync_title), stringResource(R.string.sync_row_help), onClick = { sync = true })
+        ScreenLink(stringResource(R.string.sync_title), stringResource(R.string.sync_row_help), onClick = onSync)
         HorizontalDivider()
         BackupView()
         HorizontalDivider()
@@ -111,8 +111,7 @@ private fun NumistaKeySetting() {
     val scope = rememberCoroutineScope()
     val stored by container.secrets.numistaKey.collectAsStateWithLifecycle(initialValue = null)
     val typed by container.secrets.storedNumistaKey.collectAsStateWithLifecycle(initialValue = null)
-    val month = remember { currentMonth() }
-    val requests by remember(month) { container.settings.numistaRequests(month) }.collectAsStateWithLifecycle(initialValue = 0)
+    val requests = numistaRequestsThisMonth()
     val key = rememberTextFieldState()
 
     Text(stringResource(R.string.numista_key_title), style = MaterialTheme.typography.titleSmall)
@@ -139,8 +138,8 @@ private fun NumistaKeySetting() {
         TextButton(onClick = { scope.launch { container.secrets.setNumistaKey("") } }) { Text(stringResource(R.string.numista_key_remove)) }
     }
     Text(
-        stringResource(R.string.numista_requests, requests),
+        stringResource(R.string.numista_requests, requests, NumistaQuota.MONTHLY),
         style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        color = if (NumistaQuota.isHigh(requests)) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
     )
 }

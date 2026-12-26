@@ -75,9 +75,10 @@ class ClientSource:
         print(f"  {issuer} : {len(found)} types  [{self.client.network_requests} requêtes]")
         return found
 
-    async def issues(self, type_id: int) -> list[dict]:
+    async def issues(self, coin_type: dict) -> list[dict]:
+        type_id = coin_type["id"]
         try:
-            return await self.client.type_issues(type_id, lang="fr")
+            return await self.client.type_issues(type_id, lang="fr", max_year=coin_type.get("max_year"))
         except NumistaNotFound:
             # Type supprimé ou fusionné sur Numista : aucun millésime, sans bloquer la construction
             print(f"  N#{type_id} : millésimes introuvables (404), ignoré")

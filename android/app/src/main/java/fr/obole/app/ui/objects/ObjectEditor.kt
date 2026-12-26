@@ -58,6 +58,7 @@ import fr.obole.app.data.db.ObjectType
 import fr.obole.app.data.db.PhotoSide
 import fr.obole.app.data.objects.DraftField
 import fr.obole.app.data.objects.ObjectDraft
+import fr.obole.app.data.objects.specsLabel
 import fr.obole.app.data.objects.normalizeTags
 import fr.obole.app.data.objects.splitTags
 import fr.obole.app.ui.CoinThumb
@@ -202,6 +203,9 @@ fun ObjectEditor(
                     Text("Numista N# $id", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
                     val uriHandler = LocalUriHandler.current
                     draft.numistaUrl?.let { url -> TextButton(onClick = { uriHandler.openUri(url) }) { Text(stringResource(R.string.open_numista)) } }
+                }
+                draft.specs?.let { specsLabel(it.weight, it.diameter, it.composition) }?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }

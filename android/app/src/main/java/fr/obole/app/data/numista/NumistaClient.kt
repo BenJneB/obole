@@ -1,7 +1,9 @@
 package fr.obole.app.data.numista
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -22,13 +24,18 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
+import okhttp3.Call
+import okhttp3.Callback
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
 import java.io.IOException
+import java.util.concurrent.TimeUnit
+import kotlin.coroutines.resumeWithException
 
 /** Catégories Numista (GET /object_types) cherchées depuis l'appli. */
 object NumistaObjectType {
@@ -127,7 +134,9 @@ sealed class NumistaException(message: String, cause: Throwable? = null) : Excep
 /**
  * API Numista v3, depuis le téléphone : recherche et détail de fiches (onglets Pièces et Billets), millésimes d'une
  * fiche et ma collection (synchro, A7). Une requête = une unité du quota mensuel (partagé avec les scripts PC qui
- * utilisent la même clé) : jamais d'appel automatique, seulement sur une action ; [onRequest] les compte.
+ * utilisent la même clé) : jamais d'appel automatique, seulement sur une action ; [onRequest] les compte. Recherches
+ * et fiches déjà lues sont reprises de [cache]. Les requêtes partent une par une, espacées de [PAUSE_MS] : Numista
+ * refuse celles trop rapprochées (429).
  *
  * Ma collection : jeton OAuth « client_credentials » obtenu avec la clé (accès à la collection du propriétaire de
  * la clé), gardé en mémoire jusqu'à son expiration. Formats d'après le forum Numista et le client PC : lus sans
@@ -139,7 +148,12 @@ class NumistaClient(
     private val onRequest: suspend () -> Unit = {},
     private val baseUrl: HttpUrl = BASE_URL.toHttpUrl(),
     private val now: () -> Long = System::currentTimeMillis,
+    private val cache: NumistaCache? = null,
+    private val pause: suspend (Long) -> Unit = { delay(it) },
 ) {
+    private val sendLock = Mutex()
+    /** Fin de la dernière requête (System.nanoTime), null avant la première. */
+    private var lastSent: Long? = null
     private val tokenLock = Mutex()
     private var token: Token? = null
 
@@ -147,17 +161,37 @@ class NumistaClient(
     private data class Token(val value: String, val userId: Long, val expiresAt: Long, val key: String?)
 
     suspend fun search(query: String, objectType: Int, count: Int = SEARCH_COUNT): List<NumistaType> {
-        val url = api("types")
-            .addQueryParameter("q", query.trim())
+        fun url(q: String) = api("types")
+            .addQueryParameter("q", q)
             .addQueryParameter("object_type", objectType.toString())
             .addQueryParameter("count", count.toString())
             .addQueryParameter("lang", LANG)
             .build()
-        return decode(send(get(url)), SearchResponse.serializer()).types
+        val text = query.trim()
+        // Même recherche à la casse et aux espaces près : même réponse gardée
+        val key = url(text.lowercase().replace(SPACES, " "))
+        // Aucun résultat : pas gardé, la fiche peut être créée demain
+        return cached(url(text), SearchResponse.serializer(), SEARCH_MAX_AGE, key, keep = { it.types.isNotEmpty() }).types
     }
 
     suspend fun type(id: Long): NumistaTypeDetail =
-        decode(send(get(api("types", id.toString()).addQueryParameter("lang", LANG).build())), NumistaTypeDetail.serializer())
+        cached(api("types", id.toString()).addQueryParameter("lang", LANG).build(), NumistaTypeDetail.serializer(), TYPE_MAX_AGE)
+
+    /** Réponse gardée de moins de [maxAge], sinon lue sur Numista puis gardée (si elle est lisible et que [keep] l'accepte). */
+    private suspend fun <T> cached(
+        url: HttpUrl,
+        deserializer: DeserializationStrategy<T>,
+        maxAge: Long,
+        key: HttpUrl = url,
+        keep: (T) -> Boolean = { true },
+    ): T {
+        cache?.get(key.toString(), maxAge)?.let { body ->
+            // Illisible (format changé avec l'appli) : relue sur Numista
+            try { return decode(body, deserializer) } catch (_: NumistaException.Unreadable) { }
+        }
+        val body = send(get(url))
+        return decode(body, deserializer).also { if (keep(it)) cache?.put(key.toString(), body) }
+    }
 
     /** Comme [type], mais null si la fiche a disparu (404) ; les autres erreurs passent. */
     suspend fun typeOrNull(id: Long): NumistaTypeDetail? =
@@ -230,12 +264,16 @@ class NumistaClient(
         val key = apiKey()?.takeIf { it.isNotBlank() } ?: throw NumistaException.NoKey()
         val request = builder.header("Numista-API-Key", key).build()
         repeat(2) { attempt ->
-            onRequest()
-            val (code, body, retryAfter) = withContext(Dispatchers.IO) {
-                try {
-                    http().newCall(request).execute().use { Triple(it.code, it.body.string(), it.header("Retry-After")?.toLongOrNull()) }
-                } catch (e: IOException) {
-                    throw NumistaException.Network(e)
+            val (code, body, retryAfter) = spaced {
+                onRequest()
+                withContext(Dispatchers.IO) {
+                    try {
+                        val call = http().newCall(request)
+                        // Un ajout parti va au bout ; une lecture abandonnée libère aussitôt la place
+                        if (request.method == "GET") call.read() else withContext(NonCancellable) { call.read() }
+                    } catch (e: IOException) {
+                        throw NumistaException.Network(e)
+                    }
                 }
             }
             when (code) {
@@ -248,9 +286,41 @@ class NumistaClient(
         throw NumistaException.Quota()
     }
 
+    /** Envoie et lit la réponse : code, corps, Retry-After (s). Annuler la coroutine annule la requête. */
+    private suspend fun Call.read(): Triple<Int, String, Long?> = suspendCancellableCoroutine { continuation ->
+        continuation.invokeOnCancellation { cancel() }
+        enqueue(
+            object : Callback {
+                override fun onFailure(call: Call, e: IOException) = continuation.resumeWithException(e)
+
+                override fun onResponse(call: Call, response: Response) = continuation.resumeWith(
+                    runCatching { response.use { Triple(it.code, it.body.string(), it.header("Retry-After")?.toLongOrNull()) } },
+                )
+            },
+        )
+    }
+
+    /** Une requête à la fois, au moins [PAUSE_MS] après la fin de la précédente. */
+    private suspend fun <T> spaced(request: suspend () -> T): T = sendLock.withLock {
+        lastSent?.let { last ->
+            val wait = PAUSE_MS - TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - last)
+            if (wait > 0) pause(wait)
+        }
+        try {
+            request()
+        } finally {
+            lastSent = System.nanoTime()
+        }
+    }
+
     companion object {
         const val BASE_URL = "https://api.numista.com/v3"
-        const val SEARCH_COUNT = 25
+        const val SEARCH_COUNT = 50 // une requête, quel que soit le nombre (100 au plus)
+        const val PAUSE_MS = 400L
+        private val SEARCH_MAX_AGE = TimeUnit.DAYS.toMillis(7)
+        /** La plus longue durée de validité : au-delà, le cache est effacé. */
+        val TYPE_MAX_AGE = TimeUnit.DAYS.toMillis(30)
+        private val SPACES = Regex("\\s+")
         private const val LANG = "fr"
         // Les deux sont nécessaires, même pour écrire (forum Numista : edit_collection seul -> refusé)
         private const val COLLECTION_SCOPES = "view_collection,edit_collection"

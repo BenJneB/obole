@@ -29,6 +29,17 @@ data class NumistaIssuesEntity(
 )
 
 /**
+ * Réponse de Numista (recherche ou fiche), JSON brut, par adresse demandée : évite de repayer une requête du quota.
+ * Cache à durée limitée (voir NumistaCache) : ni sauvegardé ni exporté.
+ */
+@Entity(tableName = "numista_cache")
+data class NumistaCacheEntity(
+    @PrimaryKey val key: String,
+    val json: String,
+    val fetchedAt: Long,
+)
+
+/**
  * Caractéristiques d'une fiche Numista (autres pièces et billets) : poids (g), diamètre ou taille (mm), métal. Une
  * ligne par fiche lue, même sans caractéristiques (billet, fiche disparue) : elle n'est plus à relire. Sauvegardée,
  * car chaque lecture coûte une requête du quota.

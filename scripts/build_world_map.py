@@ -7,8 +7,8 @@ Entrées (sur le PC, aucune requête Numista) :
 
 Sortie :
 - countries : pays projetés (Miller) sur une grille entière de WIDTH unités de large, contours simplifiés
-  (Douglas-Peucker). Chaque pays : code (ISO 3166-1 alpha-2, sinon ADM0_A3), nom français, anneaux (x, y à plat) ;
-  « dot » : centre d'un pays trop petit pour être vu (Vatican, Monaco…), dessiné en point.
+  (Douglas-Peucker). Chaque pays : code (ISO 3166-1 alpha-2, sinon ADM0_A3), nom français, anneaux
+  (x, y à plat) ; « dot » : centre d'un pays trop petit pour être vu (Vatican, Monaco…), dessiné en point.
 - issuers : code émetteur Numista -> code pays, en remontant les parents jusqu'à un pays de la carte (même
   Wikidata ou même nom) : RFA -> DE, URSS -> RU, provinces et villes -> leur pays.
 - names : nom de pays en minuscules (français, anglais) -> code, pour les fiches saisies à la main.
@@ -36,8 +36,9 @@ TOP_MARGIN = 45
 NORTH = 84  # latitude du haut de la carte (cap Morris Jesup, Groenland : 83,6°)
 SKIP = {"AQ"}  # Antarctique
 
-# États disparus sans pays actuel dans la hiérarchie Numista : rattachés à celui qui couvre l'essentiel de leur
-# territoire (comme ancienne_urss -> RU, qui l'est déjà par Numista). Les sous-émetteurs suivent leur parent.
+# États disparus sans pays actuel dans la hiérarchie Numista : rattachés à celui qui couvre l'essentiel de
+# leur territoire (comme ancienne_urss -> RU, qui l'est déjà par Numista). Les sous-émetteurs suivent leur
+# parent.
 OVERRIDES = {
     "yugoslavia_section": "RS",
     "tchecoslovaquie_section": "CZ",
@@ -58,7 +59,8 @@ OVERRIDES = {
 
 def miller(lon: float, lat: float) -> tuple[float, float]:
     """Projection cylindrique de Miller, degrés -> unités sans dimension. Le nord garde sa forme habituelle
-    (Equal Earth aplatissait l'Arctique contre une ligne de pôle et donnait l'impression d'une carte coupée)."""
+    (Equal Earth aplatissait l'Arctique contre une ligne de pôle et donnait l'impression d'une carte
+    coupée)."""
     return math.radians(lon), 1.25 * math.log(math.tan(math.pi / 4 + 0.4 * math.radians(lat)))
 
 
@@ -87,13 +89,16 @@ def simplify(points: list[tuple[float, float]], tolerance: float) -> list[tuple[
         best, index = 0.0, -1
         for i in range(start + 1, end):
             px, py = points[i]
-            d = abs(dy * px - dx * py + x2 * y1 - y2 * x1) / length if length else math.hypot(px - x1, py - y1)
+            if length:
+                d = abs(dy * px - dx * py + x2 * y1 - y2 * x1) / length
+            else:
+                d = math.hypot(px - x1, py - y1)
             if d > best:
                 best, index = d, i
         if best > tolerance:
             keep[index] = True
             stack += [(start, index), (index, end)]
-    return [p for p, k in zip(points, keep) if k]
+    return [p for p, k in zip(points, keep, strict=True) if k]
 
 
 def rings_of(geometry: dict) -> list[list[list[float]]]:
@@ -208,8 +213,8 @@ def main() -> None:
     }
     OUT.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     points = sum(len(r) // 2 for c in countries for r in c["rings"])
-    print(f"{OUT.relative_to(REPO)} : {len(countries)} pays, {points} points, {len(mapped)}/{len(issuers)} émetteurs, "
-          f"{OUT.stat().st_size // 1024} Ko")
+    print(f"{OUT.relative_to(REPO)} : {len(countries)} pays, {points} points, "
+          f"{len(mapped)}/{len(issuers)} émetteurs, {OUT.stat().st_size // 1024} Ko")
 
 
 if __name__ == "__main__":

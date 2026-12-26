@@ -95,25 +95,35 @@ class ObjectRepository(
 
     /**
      * Lit sur Numista le poids, le diamètre et le métal de chaque fiche de [numistaIds] (une requête chacune) et les
-     * enregistre par fiche. Fiche disparue (404) : lue sans caractéristiques. S'arrête à la première
+     * enregistre par fiche, par lots de [SPECS_BATCH] (appli tuée en route : peu de perdu). Fiche disparue (404) : lue
+     * sans caractéristiques. S'arrête à la première
      * autre erreur (quota, réseau) : ce qui est lu reste enregistré, la suite se fera plus tard. [onProgress] (fait,
      * total).
      */
     suspend fun fillSpecs(numistaIds: List<Long>, client: NumistaClient, onProgress: (Int, Int) -> Unit = { _, _ -> }) {
         val read = mutableListOf<NumistaSpecsEntity>()
+        // Par lots : chaque écriture fait recalculer les écrans ouverts. Même après une erreur ou une annulation
+        suspend fun store() = withContext(NonCancellable) {
+            if (read.isNotEmpty()) numista.putSpecs(read.toList())
+            read.clear()
+        }
         try {
             numistaIds.forEachIndexed { index, id ->
                 onProgress(index, numistaIds.size)
                 // Fiche disparue (404) : marquée lue, sans caractéristiques, pour ne pas bloquer les suivantes
                 read += NumistaSpecsEntity.of(id, client.typeOrNull(id), now())
+                if (read.size >= SPECS_BATCH) store()
             }
             onProgress(numistaIds.size, numistaIds.size)
         } finally {
-            // Une seule écriture (une seule invalidation des écrans ouverts), même après une erreur ou une annulation
-            if (read.isNotEmpty()) withContext(NonCancellable) { numista.putSpecs(read) }
+            store()
         }
     }
 
     /** Photos sans objet, de plus d'un jour : effacées (au démarrage). */
     suspend fun deleteOrphanPhotos(): Int = photos.deleteOrphans(dao.photoPaths().toSet())
+
+    private companion object {
+        const val SPECS_BATCH = 10
+    }
 }

@@ -202,7 +202,10 @@
     <string name="numista_key_set">Clé enregistrée sur ce téléphone (jamais sauvegardée ni exportée). Saisir une autre clé la remplace.</string>
     <string name="numista_key_label">Nouvelle clé</string>
     <string name="numista_key_remove">Retirer la clé</string>
-    <string name="numista_requests">Requêtes Numista depuis ce téléphone ce mois-ci : %1$d. Une recherche = 1, choisir une fiche = 1 de plus ; le quota du mois est partagé avec les scripts PC.</string>
+    <string name="numista_requests">Requêtes Numista depuis ce téléphone ce mois-ci : %1$d / %2$d. Une recherche = 1, choisir une fiche = 1 de plus, rien si déjà lue récemment ; le quota du mois est partagé avec les scripts PC.</string>
+    <string name="quota_title">Quota Numista bientôt atteint</string>
+    <string name="quota_warning">Requêtes prévues : %1$d au plus. Ce téléphone en a déjà fait %2$d ce mois-ci, pour un quota de %3$d, sans compter celles des scripts PC. Au-delà, Numista refuse jusqu\'au mois prochain.</string>
+    <string name="quota_continue">Continuer</string>
     <string name="stats_title">Statistiques</string>
     <string name="back_settings">← Réglages</string>
     <string name="stats_regular">Euro courant (types)</string>

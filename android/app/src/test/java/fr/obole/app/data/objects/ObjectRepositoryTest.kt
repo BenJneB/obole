@@ -172,7 +172,16 @@ class ObjectRepositoryTest {
             ).build()
         },
         apiKey = { "k" },
+        pause = {},
     )
+
+    @Test
+    fun `completer depuis Numista - enregistre par lots, sans attendre la fin`() = runBlocking {
+        val stored = mutableListOf<Int>()
+        repo.fillSpecs((1L..12L).toList(), numista) { _, _ -> stored += runBlocking { db.numistaDao().allSpecs().size } }
+        assertEquals(List(10) { 0 } + listOf(10, 10, 10), stored)
+        assertEquals(12, db.numistaDao().allSpecs().size)
+    }
 
     @Test
     fun `completer depuis Numista, fiche disparue sautee, caracteristiques gardees par une saisie ouverte avant`() = runBlocking {

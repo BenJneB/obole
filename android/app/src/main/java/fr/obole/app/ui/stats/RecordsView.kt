@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import fr.obole.app.R
 import fr.obole.app.appContainer
 import fr.obole.app.data.numista.NumistaException
+import fr.obole.app.ui.rememberQuotaGuard
 import fr.obole.app.data.objects.formatAmount
 import fr.obole.app.data.objects.formatMeasure
 import fr.obole.app.data.stats.CollectionRecord
@@ -137,6 +138,23 @@ private fun FillSpecs(missing: List<Long>) {
     val scope = rememberCoroutineScope()
     var progress by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
+    val guard = rememberQuotaGuard()
+
+    fun fill() {
+        if (progress != null) return
+        error = null
+        progress = 0 to missing.size
+        scope.launch {
+            try {
+                container.objects.fillSpecs(missing, container.numista) { done, total -> progress = done to total }
+            } catch (e: NumistaException) {
+                error = e.message
+            } finally {
+                progress = null
+            }
+        }
+    }
+
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(
             pluralStringResource(R.plurals.specs_missing, missing.size, missing.size),
@@ -145,19 +163,7 @@ private fun FillSpecs(missing: List<Long>) {
         )
         OutlinedButton(
             enabled = progress == null,
-            onClick = {
-                error = null
-                progress = 0 to missing.size
-                scope.launch {
-                    try {
-                        container.objects.fillSpecs(missing, container.numista) { done, total -> progress = done to total }
-                    } catch (e: NumistaException) {
-                        error = e.message
-                    } finally {
-                        progress = null
-                    }
-                }
-            },
+            onClick = { guard(missing.size, ::fill) },
         ) { Text(pluralStringResource(R.plurals.specs_fill, missing.size, missing.size)) }
         progress?.let { (done, total) ->
             LinearProgressIndicator(progress = { if (total == 0) 0f else done.toFloat() / total }, modifier = Modifier.fillMaxWidth())

@@ -18,6 +18,7 @@ import fr.obole.app.data.settings.settingsDataStore
 import fr.obole.app.data.settings.Secrets
 import fr.obole.app.data.settings.secretsDataStore
 import fr.obole.app.data.numista.NumistaClient
+import fr.obole.app.data.numista.RoomNumistaCache
 import fr.obole.app.data.numista.NumistaSync
 import fr.obole.app.data.stats.WorldMap
 import fr.obole.app.data.backup.Backup
@@ -87,6 +88,7 @@ class AppContainer(context: Context) {
         http = { httpClient },
         apiKey = secrets::numistaKeyNow,
         onRequest = { settings.countNumistaRequest(currentMonth()) },
+        cache = RoomNumistaCache(database.numistaDao()),
     )
     val numistaSync = NumistaSync(database, numista)
     /** Carte du monde de l'écran Stats (~360 Ko), lue au premier usage, hors du thread principal. */

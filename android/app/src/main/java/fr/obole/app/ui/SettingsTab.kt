@@ -35,7 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.obole.app.R
 import fr.obole.app.appContainer
-import fr.obole.app.currentMonth
+import fr.obole.app.data.numista.NumistaQuota
 import kotlinx.coroutines.launch
 
 /** Réglages (engrenage en haut à droite) : variétés, clé Numista et synchro, export et sauvegarde, import Eurik, version. */
@@ -111,8 +111,7 @@ private fun NumistaKeySetting() {
     val scope = rememberCoroutineScope()
     val stored by container.secrets.numistaKey.collectAsStateWithLifecycle(initialValue = null)
     val typed by container.secrets.storedNumistaKey.collectAsStateWithLifecycle(initialValue = null)
-    val month = remember { currentMonth() }
-    val requests by remember(month) { container.settings.numistaRequests(month) }.collectAsStateWithLifecycle(initialValue = 0)
+    val requests = numistaRequestsThisMonth()
     val key = rememberTextFieldState()
 
     Text(stringResource(R.string.numista_key_title), style = MaterialTheme.typography.titleSmall)
@@ -139,8 +138,8 @@ private fun NumistaKeySetting() {
         TextButton(onClick = { scope.launch { container.secrets.setNumistaKey("") } }) { Text(stringResource(R.string.numista_key_remove)) }
     }
     Text(
-        stringResource(R.string.numista_requests, requests),
+        stringResource(R.string.numista_requests, requests, NumistaQuota.MONTHLY),
         style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        color = if (NumistaQuota.isHigh(requests)) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
     )
 }

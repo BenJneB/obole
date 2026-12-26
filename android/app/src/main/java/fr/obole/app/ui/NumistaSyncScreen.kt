@@ -40,6 +40,7 @@ import fr.obole.app.R
 import fr.obole.app.appContainer
 import fr.obole.app.data.numista.NumistaException
 import fr.obole.app.data.numista.NumistaObjectType
+import fr.obole.app.data.numista.NumistaQuota
 import fr.obole.app.data.numista.NumistaType
 import fr.obole.app.data.numista.PushLine
 import fr.obole.app.data.numista.PushPlan
@@ -48,7 +49,6 @@ import fr.obole.app.data.numista.Unlinked
 import fr.obole.app.data.numista.UnlinkedReason
 import fr.obole.app.ui.objects.ResultRow
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
@@ -74,9 +74,12 @@ fun NumistaSyncScreen(onBack: () -> Unit) {
     var sending by remember { mutableStateOf<Job?>(null) }
     var confirmAll by remember { mutableStateOf(false) }
     var linking by remember { mutableStateOf<Unlinked?>(null) }
+    val used = numistaRequestsThisMonth()
+    val guard = rememberQuotaGuard()
     val linkedText = stringResource(R.string.sync_linked)
 
-    fun compare() {
+    fun readPlan() {
+        if (busy) return
         busy = true
         error = null
         notice = null
@@ -95,13 +98,16 @@ fun NumistaSyncScreen(onBack: () -> Unit) {
         }
     }
 
+    fun compare() {
+        scope.launch { guard(container.numistaSync.prepareCost(), ::readPlan) }
+    }
+
     /** Envoie les lignes [indices] l'une après l'autre ; s'arrête sur une erreur qui toucherait aussi les suivantes. */
     fun send(lines: List<PushLine>, indices: List<Int>) {
         sending = scope.launch {
             try {
                 for ((n, index) in indices.withIndex()) {
                     progress = n to indices.size
-                    if (n > 0) delay(PAUSE_MS) // Numista refuse les requêtes trop rapprochées (429)
                     try {
                         container.numistaSync.send(lines[index])
                         results[index] = null
@@ -214,7 +220,12 @@ fun NumistaSyncScreen(onBack: () -> Unit) {
         AlertDialog(
             onDismissRequest = { confirmAll = false },
             title = { Text(stringResource(R.string.sync_confirm_title)) },
-            text = { Text(stringResource(R.string.sync_confirm_text, lines.size, lines.sumOf { it.quantity })) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.sync_confirm_text, lines.size, lines.sumOf { it.quantity }))
+                    if (NumistaQuota.isHigh(used, lines.size)) Text(quotaWarning(used, lines.size), color = MaterialTheme.colorScheme.error)
+                }
+            },
             confirmButton = {
                 TextButton(onClick = { confirmAll = false; send(current.lines, pending) }) { Text(stringResource(R.string.sync_confirm)) }
             },
@@ -236,8 +247,6 @@ fun NumistaSyncScreen(onBack: () -> Unit) {
         )
     }
 }
-
-private const val PAUSE_MS = 400L
 
 @Composable
 private fun Summary(plan: PushPlan, results: Map<Int, SendResult>) {
@@ -310,7 +319,7 @@ private fun UnlinkedRow(unlinked: Unlinked, enabled: Boolean, onLink: () -> Unit
     }
 }
 
-/** Recherche Numista (1 requête par recherche) pour relier une pièce du catalogue à une fiche. */
+/** Recherche Numista (1 requête par recherche nouvelle) pour relier une pièce du catalogue à une fiche. */
 @Composable
 private fun LinkDialog(unlinked: Unlinked, onPick: (NumistaType) -> Unit, onDismiss: () -> Unit) {
     val container = LocalContext.current.appContainer

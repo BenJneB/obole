@@ -66,7 +66,7 @@ class NumistaSyncTest {
                 .body(body.toResponseBody("application/json".toMediaType())).build()
         },
     ).build()
-    private val sync = NumistaSync(db, NumistaClient(http = { http }, apiKey = { "k" }), now = { 5L })
+    private val sync = NumistaSync(db, NumistaClient(http = { http }, apiKey = { "k" }, pause = {}), now = { 5L })
 
     @After
     fun tearDown() = db.close()
@@ -106,7 +106,11 @@ class NumistaSyncTest {
     @Test
     fun `plan, envoi complet, puis relance qui n'envoie rien`() = runBlocking {
         fill()
+        val cost = sync.prepareCost()
+        assertTrue(paths.isEmpty()) // estimer ne coûte rien
         val plan = sync.prepare()
+        assertEquals(paths.size, cost)
+        assertEquals(2, sync.prepareCost()) // millésimes lus : jeton et collection seulement
         assertEquals(
             setOf(
                 Triple(112L, 775L, 2) to "xf", // atelier A connu, état de la pièce

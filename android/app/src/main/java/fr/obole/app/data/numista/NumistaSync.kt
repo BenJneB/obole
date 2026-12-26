@@ -241,14 +241,19 @@ class NumistaSync(
 ) {
     private val dao = db.numistaDao()
 
+    /** Requêtes que coûtera [prepare], au plus : millésimes pas encore lus, jeton, ma collection. */
+    suspend fun prepareCost(): Int = missingIssues(issueTypes(dao.syncRows())).size + COLLECTION_REQUESTS
+
+    private fun issueTypes(rows: List<SyncRow>): List<Long> = rows.mapNotNull(::issuesType).distinct()
+
+    private suspend fun missingIssues(types: List<Long>): List<Long> = types - dao.issuesRead(types).toSet()
+
     /** [onProgress] (fait, total) pendant la lecture des millésimes. */
     suspend fun prepare(onProgress: (Int, Int) -> Unit = { _, _ -> }): PushPlan {
         var requests = 0
         val rows = dao.syncRows()
-        val issueTypes = rows.mapNotNull(::issuesType).distinct()
-        val cached = dao.issues(issueTypes).associateBy { it.typeId }
-        val missing = issueTypes.filter { it !in cached }
-        val fetched = mutableMapOf<Long, NumistaIssuesEntity>()
+        val issueTypes = issueTypes(rows)
+        val missing = missingIssues(issueTypes)
         missing.forEachIndexed { index, typeId ->
             onProgress(index, missing.size)
             val json = try {
@@ -259,13 +264,13 @@ class NumistaSync(
                 "[]"
             }
             requests++
-            fetched[typeId] = NumistaIssuesEntity(typeId, json, now()).also { dao.putIssues(it) }
+            dao.putIssues(NumistaIssuesEntity(typeId, json, now()))
         }
-        val issues = (cached + fetched).mapValues { (_, entity) -> NumistaClient.parseIssues(entity.json) }
+        val issues = dao.issues(issueTypes).associate { it.typeId to NumistaClient.parseIssues(it.json) }
 
         val resolved = rows.map { resolve(it, issues) }
         val remote = client.collectedItems()
-        requests += 2 // jeton (au plus) + collection
+        requests += COLLECTION_REQUESTS
         if (remote.unreadable > 0) {
             throw SyncBlocked("${remote.unreadable} objet(s) de ta collection Numista illisible(s) : envoi bloqué pour ne pas créer de doublons.")
         }
@@ -282,4 +287,8 @@ class NumistaSync(
 
     /** Relie une pièce du catalogue sans fiche à la fiche Numista choisie. */
     suspend fun link(coinKey: String, typeId: Long, title: String?) = dao.upsertLink(NumistaLinkEntity(coinKey, typeId, title, now()))
+
+    private companion object {
+        const val COLLECTION_REQUESTS = 2 // jeton (au plus) + lecture de ma collection
+    }
 }

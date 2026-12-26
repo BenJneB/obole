@@ -3,13 +3,14 @@
 import asyncio
 import json
 import time
+from datetime import timedelta
 
 import httpx
 import pytest
-from sqlmodel import Session
+from sqlmodel import Session, select
 
 from app.db import init_db, make_engine
-from app.models import ApiUsage
+from app.models import ApiUsage, NumistaCache, utcnow
 from app.services.numista import (
     QUOTA_SAFETY_MARGIN,
     NumistaClient,
@@ -143,3 +144,33 @@ def test_request_limit_blocks_network_not_cache(engine, fake_numista):
         run(limited.get_type(2))
     assert len(fake_numista.requests) == 1
     assert limited.used_this_month() == 1  # le refus ne compte pas dans le quota
+
+
+@pytest.mark.parametrize(
+    ("years_ago", "age_days", "max_years_ago", "requests"),
+    [
+        (2, 100, None, 1),  # terminé : gardé au-delà de 90 jours
+        (2, 100, 2, 1),
+        (2, 800, None, 2),  # mais pas indéfiniment
+        (1, 100, None, 2),  # année précédente : peut encore être complétée
+        (0, 100, None, 2),
+        (0, 80, None, 1),
+        (9, 100, 0, 2),  # frappe reprise d'après la recherche : relu
+        (None, 100, None, 2),  # aucun millésime : type peut-être tout neuf
+    ],
+)
+def test_issues_of_ended_types_are_kept_longer(
+    engine, numista_client, fake_numista, years_ago, age_days, max_years_ago, requests
+):
+    fetched_at = utcnow() - timedelta(days=age_days)
+    run(numista_client.type_issues(112))
+    with Session(engine) as session:
+        row = session.exec(select(NumistaCache)).one()
+        issues = [] if years_ago is None else [{"id": 1, "year": fetched_at.year - years_ago}]
+        row.response_json = json.dumps(issues)
+        row.fetched_at = fetched_at
+        session.add(row)
+        session.commit()
+    max_year = None if max_years_ago is None else fetched_at.year - max_years_ago
+    run(numista_client.type_issues(112, max_year=max_year))
+    assert len(fake_numista.requests) == requests

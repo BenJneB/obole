@@ -71,8 +71,8 @@ private data class Duplicate(val draft: ObjectDraft, val matches: NumistaMatches
 data class SearchState(val query: String = "", val results: List<NumistaType>? = null)
 
 /**
- * Ajout d'un objet : recherche Numista (1 requête), puis choix d'une fiche (1 requête de plus pour son détail),
- * avec détection des doublons par N# ; ou saisie libre. [section] (pièces) : section d'où l'on ajoute ; depuis Euro de
+ * Ajout d'un objet : recherche Numista (1 requête), puis choix d'une fiche (1 requête de plus pour son détail,
+ * sauf réponses encore en cache), avec détection des doublons par N# ; ou saisie libre. [section] (pièces) : section d'où l'on ajoute ; depuis Euro de
  * collection, résultats des pays de la zone euro en premier, monnaie « Euro » par défaut (la pièce reste dans la section).
  */
 @Composable

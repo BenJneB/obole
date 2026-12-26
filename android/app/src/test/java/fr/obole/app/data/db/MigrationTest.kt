@@ -161,6 +161,20 @@ class MigrationTest {
         assertEquals(listOf("photos/a.jpg"), db.objectDao().photoPaths())
     }
 
+    @Test
+    fun `version 7 - caracteristiques gardees, cache Numista vide et utilisable`() = runBlocking {
+        createDatabase(7) {
+            it.execSQL("INSERT INTO items (quantity, objectType, numistaId, createdAt, updatedAt) VALUES (2, 'coin', 929, 1, 1)")
+            it.execSQL("INSERT INTO numista_specs (typeId, weight, fetchedAt) VALUES (929, 3.75, 5)")
+        }
+        val db = open()
+        assertEquals(2, db.collectionDao().all().single().quantity)
+        assertEquals(3.75, db.numistaDao().specs(929)!!.weight!!, 0.0)
+        assertEquals(null, db.numistaDao().cached("k"))
+        db.numistaDao().putCached(NumistaCacheEntity("k", "{}", 1))
+        assertEquals("{}", db.numistaDao().cached("k")!!.json)
+    }
+
     private companion object {
         const val DB = "migration-test.db"
     }

@@ -2,6 +2,7 @@ package fr.obole.app.data.objects
 
 import fr.obole.app.data.db.Condition
 import fr.obole.app.data.db.ItemEntity
+import fr.obole.app.data.db.NumistaSpecsEntity
 import fr.obole.app.data.db.PhotoSide
 import fr.obole.app.data.numista.NumistaType
 import fr.obole.app.data.numista.NumistaTypeDetail
@@ -39,6 +40,8 @@ data class ObjectDraft(
     val notes: String = "",
     val tags: String = "",
     val photos: Map<String, String> = emptyMap(),
+    /** Caractéristiques de la fiche Numista (affichées, pas modifiables à la main), enregistrées avec l'objet. */
+    val specs: NumistaSpecsEntity? = null,
 ) {
     /** Champs dont la valeur saisie est invalide (l'enregistrement est refusé tant qu'il en reste). */
     fun errors(): Set<DraftField> = buildSet {
@@ -80,8 +83,8 @@ data class ObjectDraft(
     }
 
     companion object {
-        /** Fiche d'un objet enregistré, avec ses photos. */
-        fun from(item: ItemEntity, photos: Map<String, String>) = ObjectDraft(
+        /** Fiche d'un objet enregistré, avec ses photos et les caractéristiques de sa fiche Numista. */
+        fun from(item: ItemEntity, photos: Map<String, String>, specs: NumistaSpecsEntity? = null) = ObjectDraft(
             id = item.id,
             objectType = item.objectType,
             quantity = item.quantity,
@@ -104,6 +107,7 @@ data class ObjectDraft(
             notes = item.notes.orEmpty(),
             tags = item.tags.orEmpty(),
             photos = photos.filterKeys { it in SIDES },
+            specs = specs,
         )
 
         val SIDES = listOf(PhotoSide.OBVERSE, PhotoSide.REVERSE)
@@ -130,6 +134,15 @@ internal fun parseDate(text: String): LocalDate? =
 internal fun parseAmount(text: String): Double? =
     text.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it >= 0 && it.isFinite() }
 
+/** « 8,5 g · 25,75 mm · Cupronickel » ; null si rien n'est connu. */
+fun specsLabel(weight: Double?, diameter: Double?, composition: String?): String? =
+    listOfNotNull(weight?.let { "${formatMeasure(it)} g" }, diameter?.let { "${formatMeasure(it)} mm" }, composition)
+        .joinToString(" · ").ifEmpty { null }
+
+/** 8.5 → « 8,5 », 25.75 → « 25,75 », 3.0 → « 3 » (au centième, zéros finaux retirés). */
+fun formatMeasure(value: Double): String =
+    String.format(Locale.ROOT, "%.2f", value).trimEnd('0').trimEnd('.').replace('.', ',')
+
 /** 12.5 → « 12,50 », 3.0 → « 3 ». */
 fun formatAmount(value: Double): String =
     if (value == Math.floor(value) && value < 1e12) value.toLong().toString() else String.format(Locale.ROOT, "%.2f", value).replace('.', ',')
@@ -139,7 +152,13 @@ fun formatAmount(value: Double): String =
  * (valeur, monnaie, lien). Année reprise seulement si la fiche n'en a qu'une. [defaultCurrency] : monnaie gardée si
  * le détail n'a pas pu être lu (« Euro » depuis la section Euro de collection, pour que la pièce y reste).
  */
-fun numistaDraft(objectType: String, type: NumistaType, detail: NumistaTypeDetail?, defaultCurrency: String = ""): ObjectDraft {
+fun numistaDraft(
+    objectType: String,
+    type: NumistaType,
+    detail: NumistaTypeDetail?,
+    defaultCurrency: String = "",
+    now: Long = System.currentTimeMillis(),
+): ObjectDraft {
     val issuer = detail?.issuer ?: type.issuer
     val minYear = detail?.minYear ?: type.minYear
     val maxYear = detail?.maxYear ?: type.maxYear
@@ -155,6 +174,7 @@ fun numistaDraft(objectType: String, type: NumistaType, detail: NumistaTypeDetai
         numistaUrl = detail?.url,
         obverseThumb = detail?.obverse?.thumbnail ?: type.obverseThumbnail,
         reverseThumb = detail?.reverse?.thumbnail ?: type.reverseThumbnail,
+        specs = detail?.let { NumistaSpecsEntity.of(type.id, it, now) },
     )
 }
 

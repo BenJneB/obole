@@ -3,7 +3,8 @@
 Référence : swagger officiel v3.36.4 (https://en.numista.com/api/doc/index.php).
 - Clé dans l'en-tête "Numista-API-Key".
 - Plan gratuit : 2 000 requêtes / mois. L'endpoint /search_by_image est payant : jamais utilisé ici.
-- Toute réponse du catalogue est mise en cache (table numista_cache, 90 jours) ; chaque requête
+- Toute réponse du catalogue est mise en cache (table numista_cache, 90 jours ; 2 ans pour les
+  millésimes d'un type qui n'est plus frappé) ; chaque requête
   réellement envoyée est comptée (table api_usage, par mois).
 - Sert à construire le catalogue euro (scripts/build_euro_catalog.py) ; la synchro de ma collection
   se fait depuis l'appli Android.
@@ -11,6 +12,7 @@ Référence : swagger officiel v3.36.4 (https://en.numista.com/api/doc/index.php
 
 import asyncio
 import json
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 
 import httpx
@@ -22,6 +24,10 @@ from ..models import ApiUsage, NumistaCache, utcnow
 
 CACHE_TTL = timedelta(days=90)  # le catalogue change peu
 QUOTA_SAFETY_MARGIN = 20  # requêtes gardées en réserve
+ENDED_CACHE_TTL = timedelta(days=730)  # millésimes d'un type terminé : seules des corrections sont possibles
+ENDED_AFTER_YEARS = 2  # terminé = aucun millésime l'année de la lecture ni la précédente (saisie tardive)
+# Durée de validité d'une réponse en cache, d'après son contenu et sa date de lecture
+TtlRule = Callable[[dict | list, datetime], timedelta]
 OBJECT_TYPE_COINS = 147  # d'après la doc : "the ID 147 can be used to search for coins only"
 
 
@@ -86,11 +92,13 @@ class NumistaClient:
         self.network_requests += 1
 
     # --- cache -----------------------------------------------------------------
-    def _cache_get(self, key: str) -> dict | list | None:
+    def _cache_get(self, key: str, ttl: TtlRule | None = None) -> dict | list | None:
         with Session(self.engine) as session:
             row = session.get(NumistaCache, key)
-            if row and utcnow() - row.fetched_at < CACHE_TTL:
-                return json.loads(row.response_json)
+            if row:
+                data = json.loads(row.response_json)
+                if utcnow() - row.fetched_at < (ttl(data, row.fetched_at) if ttl else CACHE_TTL):
+                    return data
         return None
 
     def _cache_put(self, key: str, data: dict | list) -> None:
@@ -150,11 +158,14 @@ class NumistaClient:
             raise NumistaError(f"Numista : réponse inattendue ({response.text[:200]})")
         return data
 
-    async def get(self, path: str, params: dict | None = None, expected: type = dict):
-        """GET du catalogue, avec cache (90 jours). `expected` : dict, ou list pour une réponse en liste."""
+    async def get(
+        self, path: str, params: dict | None = None, expected: type = dict, ttl: TtlRule | None = None
+    ):
+        """GET du catalogue, avec cache (90 jours, ou selon `ttl`). `expected` : dict, ou list pour une
+        réponse en liste."""
         params = {k: v for k, v in (params or {}).items() if v is not None}
         key = cache_key(path, params)
-        cached = self._cache_get(key)
+        cached = self._cache_get(key, ttl)
         if isinstance(cached, expected):
             return cached
         data = self._json(await self._send("GET", path, params=params), expected)
@@ -183,9 +194,24 @@ class NumistaClient:
     async def get_type(self, type_id: int, lang: str = "en") -> dict:
         return await self.get(f"/types/{type_id}", {"lang": lang})
 
-    async def type_issues(self, type_id: int, lang: str = "en") -> list[dict]:
-        """GET /types/{id}/issues : millésimes d'un type (année, marques d'atelier, tirage...), en liste."""
-        return await self.get(f"/types/{type_id}/issues", {"lang": lang}, expected=list)
+    async def type_issues(self, type_id: int, lang: str = "en", max_year: int | None = None) -> list[dict]:
+        """GET /types/{id}/issues : millésimes d'un type (année, marques d'atelier, tirage...), en liste.
+        `max_year` : dernière année du type d'après la recherche ; plus récente que les millésimes en cache,
+        elle les fait relire (frappe reprise après une interruption)."""
+        return await self.get(
+            f"/types/{type_id}/issues", {"lang": lang}, expected=list,
+            ttl=lambda issues, fetched_at: _issues_ttl(issues, fetched_at, max_year),
+        )
+
+
+def _issues_ttl(issues: dict | list, fetched_at: datetime, max_year: int | None) -> timedelta:
+    if not isinstance(issues, list):
+        return CACHE_TTL
+    years = [y for i in issues if (y := i.get("gregorian_year") or i.get("year"))]
+    last = max(years, default=None)
+    if last is None or last > fetched_at.year - ENDED_AFTER_YEARS or (max_year or 0) > last:
+        return CACHE_TTL
+    return ENDED_CACHE_TTL
 
 
 def _error_message(response: httpx.Response) -> str:

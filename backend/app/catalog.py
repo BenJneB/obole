@@ -69,7 +69,7 @@ class NumistaSource(Protocol):
         """Tous les types de pièces (catégorie « Coins ») d'un émetteur, période euro."""
         ...
 
-    async def issues(self, type_id: int) -> list[dict]: ...
+    async def issues(self, coin_type: dict) -> list[dict]: ...
 
 
 @dataclass
@@ -272,7 +272,7 @@ async def build_regular(
         for coin_type in filter(is_regular_type, types_by_country.get(code, [])):
             cents = denomination_cents(coin_type["title"])
             used = False
-            for issue in await source.issues(coin_type["id"]):
+            for issue in await source.issues(coin_type):
                 year = issue.get("gregorian_year") or issue.get("year")
                 row = _series_for(normal, year, cents, coin_type["title"], report) if year else None
                 if row is None:

@@ -18,7 +18,9 @@ import fr.obole.app.data.settings.settingsDataStore
 import fr.obole.app.data.settings.Secrets
 import fr.obole.app.data.settings.secretsDataStore
 import fr.obole.app.data.numista.NumistaClient
+import fr.obole.app.data.numista.RoomNumistaCache
 import fr.obole.app.data.numista.NumistaSync
+import fr.obole.app.data.stats.WorldMap
 import fr.obole.app.data.backup.Backup
 import fr.obole.app.data.export.CollectionExport
 import fr.obole.app.data.objects.ObjectRepository
@@ -29,6 +31,8 @@ import fr.obole.app.data.eurik.EurikDbImporter
 import fr.obole.app.data.eurik.EurikImporter
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -84,8 +88,13 @@ class AppContainer(context: Context) {
         http = { httpClient },
         apiKey = secrets::numistaKeyNow,
         onRequest = { settings.countNumistaRequest(currentMonth()) },
+        cache = RoomNumistaCache(database.numistaDao()),
     )
     val numistaSync = NumistaSync(database, numista)
+    /** Carte du monde de l'écran Stats (~360 Ko), lue au premier usage, hors du thread principal. */
+    val worldMap: Deferred<WorldMap> by lazy {
+        appScope.async { context.assets.open(WorldMap.ASSET).reader().use { WorldMap.parse(it.readText()) } }
+    }
     private val catalogLoader = CatalogLoader(database) {
         context.assets.open(CatalogLoader.ASSET).reader()
     }

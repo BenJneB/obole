@@ -26,6 +26,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import coil3.compose.AsyncImage
+import coil3.compose.LocalPlatformContext
+import coil3.request.ImageRequest
+import coil3.request.transformations
 import fr.obole.app.R
 import fr.obole.app.data.db.ObjectType
 
@@ -70,7 +73,7 @@ fun CoinThumb(
     scale: ContentScale = ContentScale.Crop,
 ) {
     AsyncImage(
-        model = model,
+        model = numistaImage(model, round),
         contentDescription = description,
         contentScale = scale,
         modifier = Modifier.size(size).clip(if (round) CircleShape else RoundedCornerShape(6.dp)).background(MaterialTheme.colorScheme.surfaceVariant).then(modifier),
@@ -91,13 +94,25 @@ fun ImageZoom(model: Any, round: Boolean, original: Any? = null, onDismiss: () -
                 .clickable(onClick = onDismiss),
             contentAlignment = Alignment.Center,
         ) {
-            AsyncImage(model = model, contentDescription = null, contentScale = scale, modifier = Modifier.fillMaxSize())
+            AsyncImage(model = numistaImage(model, round), contentDescription = null, contentScale = scale, modifier = Modifier.fillMaxSize())
             if (original != null) {
-                AsyncImage(model = original, contentDescription = null, contentScale = scale, modifier = Modifier.fillMaxSize())
+                AsyncImage(model = numistaImage(original, round), contentDescription = null, contentScale = scale, modifier = Modifier.fillMaxSize())
             }
         }
     }
 }
+
+/**
+ * Image Numista (URL) d'une pièce, ronde : trou central rendu transparent ([CoinHoleTransformation]). Mes photos
+ * (fichiers) et les billets restent tels quels.
+ */
+@Composable
+private fun numistaImage(model: Any?, round: Boolean): Any? =
+    if (round && model is String) {
+        ImageRequest.Builder(LocalPlatformContext.current).data(model).transformations(CoinHoleTransformation).build()
+    } else {
+        model
+    }
 
 /** Photo Numista en taille originale : « …-180.jpg » → « …-original.jpg » ; null si l'URL n'a pas cette forme. */
 internal fun originalPhoto(thumb: String): String? =

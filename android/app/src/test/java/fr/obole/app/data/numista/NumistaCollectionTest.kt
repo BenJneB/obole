@@ -32,7 +32,7 @@ class NumistaCollectionTest {
                     .body(body.toResponseBody("application/json".toMediaType())).build()
             },
         ).build()
-        return NumistaClient(http = { http }, apiKey = { "secret" }, onRequest = { counted++ }, now = { clock })
+        return NumistaClient(http = { http }, apiKey = { "secret" }, onRequest = { counted++ }, now = { clock }, pause = {})
     }
 
     private fun ok(body: String) = Triple(200, body, null)

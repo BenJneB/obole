@@ -5,6 +5,8 @@ import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Update
 import androidx.room.Upsert
+import fr.obole.app.data.stats.RecordRow
+import fr.obole.app.data.stats.SpreadRow
 import kotlinx.coroutines.flow.Flow
 
 /** Une ligne des listes Pièces / Billets : l'objet et sa photo d'avers (ou, à défaut, la vignette Numista). */
@@ -108,6 +110,48 @@ interface ObjectDao {
         """,
     )
     fun euroPieces(): Flow<EuroPieces>
+
+    /** Tous les objets de la collection, pour la carte et la frise de l'écran Stats. */
+    @Query(
+        """
+        SELECT i.quantity, i.objectType, i.issuerCode, i.country, i.year,
+               COALESCE(c.country, t.country) AS euroCountry, c.kind AS euroKind, c.year AS euroYear,
+               (t.key IS NOT NULL) AS euroType
+        FROM items i
+          LEFT JOIN euro_coins c ON c.id = i.euroCoinId
+          LEFT JOIN euro_types t ON t.key = i.euroTypeKey
+        WHERE i.quantity > 0
+        """,
+    )
+    fun spreadRows(): Flow<List<SpreadRow>>
+
+    /** Tous les objets de la collection, pour les records de l'écran Stats. */
+    @Query(
+        """
+        SELECT i.id, i.quantity, i.objectType, i.year, i.numistaTitle, i.denomination, i.currency, i.country,
+               i.obverseThumb, p.path AS photo, s.weight, s.diameter, i.estimatedValue,
+               c.id AS coinId, c.year AS coinYear, c.title AS coinTitle, c.obverseThumb AS coinThumb,
+               COALESCE(c.cents, t.cents) AS euroCents, e.name AS euroCountryName
+        FROM items i
+          LEFT JOIN euro_coins c ON c.id = i.euroCoinId
+          LEFT JOIN euro_types t ON t.key = i.euroTypeKey
+          LEFT JOIN euro_countries e ON e.code = COALESCE(c.country, t.country)
+          LEFT JOIN photos p ON p.itemId = i.id AND p.side = '${PhotoSide.OBVERSE}'
+          LEFT JOIN numista_specs s ON s.typeId = i.numistaId
+        WHERE i.quantity > 0
+        """,
+    )
+    fun recordRows(): Flow<List<RecordRow>>
+
+    /** Fiches Numista des autres pièces et billets dont les caractéristiques n'ont jamais été lues. */
+    @Query(
+        """
+        SELECT DISTINCT numistaId FROM items
+        WHERE numistaId IS NOT NULL AND $OTHER AND numistaId NOT IN (SELECT typeId FROM numista_specs)
+        ORDER BY numistaId
+        """,
+    )
+    fun specsMissing(): Flow<List<Long>>
 
     companion object {
         /** Condition SQL sur `items` : objet hors catalogue euro (colonnes sans préfixe, absentes de `photos`). */

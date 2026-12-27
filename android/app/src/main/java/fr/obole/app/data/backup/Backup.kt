@@ -5,6 +5,7 @@ import fr.obole.app.data.db.CoinNoteEntity
 import fr.obole.app.data.db.EurikImportEntity
 import fr.obole.app.data.db.ItemEntity
 import fr.obole.app.data.db.NumistaLinkEntity
+import fr.obole.app.data.db.NumistaSpecsEntity
 import fr.obole.app.data.db.OboleDatabase
 import fr.obole.app.data.db.PhotoEntity
 import fr.obole.app.data.objects.PhotoStore
@@ -80,6 +81,16 @@ data class BackupNumistaLink(
     @SerialName("created_at") val createdAt: Long,
 )
 
+/** Caractéristiques lues sur une fiche Numista (une requête du quota chacune). */
+@Serializable
+data class BackupNumistaSpecs(
+    @SerialName("numista_type_id") val numistaTypeId: Long,
+    val weight: Double? = null,
+    val diameter: Double? = null,
+    val composition: String? = null,
+    @SerialName("fetched_at") val fetchedAt: Long,
+)
+
 @Serializable
 data class BackupSettings(@SerialName("include_variants") val includeVariants: Boolean = false)
 
@@ -95,6 +106,7 @@ data class BackupJson(
     @SerialName("coin_notes") val coinNotes: List<BackupCoinNote> = emptyList(),
     @SerialName("eurik_import") val eurikImport: List<BackupEurik> = emptyList(),
     @SerialName("numista_links") val numistaLinks: List<BackupNumistaLink> = emptyList(),
+    @SerialName("numista_specs") val numistaSpecs: List<BackupNumistaSpecs> = emptyList(),
 )
 
 /** Ce que contient une sauvegarde, montré avant de restaurer. */
@@ -134,6 +146,7 @@ class Backup(
                 coinNotes = dao.coinNotes().map { BackupCoinNote(it.coinKey, it.condition, it.notes, it.updatedAt) },
                 eurikImport = dao.eurikImport().map { BackupEurik(it.key, it.quantity, it.importedAt) },
                 numistaLinks = db.numistaDao().links().map { BackupNumistaLink(it.coinKey, it.numistaTypeId, it.title, it.createdAt) },
+                numistaSpecs = db.numistaDao().allSpecs().map { BackupNumistaSpecs(it.typeId, it.weight, it.diameter, it.composition, it.fetchedAt) },
             )
         }
         var written = 0
@@ -171,7 +184,7 @@ class Backup(
 
     /**
      * Remplace toute ma collection par la sauvegarde : objets, photos, états et notes, suivi de l'import Eurik,
-     * fiches Numista choisies à la main.
+     * fiches Numista choisies à la main ; les caractéristiques de fiches Numista sont ajoutées à celles déjà lues.
      * Les photos sont d'abord extraites (noms uniques) ; si la base ne peut pas être écrite, rien n'a changé pour
      * elle et les fichiers extraits seront effacés comme orphelins. Renvoie la sauvegarde restaurée.
      */
@@ -216,6 +229,8 @@ class Backup(
             dao.insertEurikImport(parsed.eurikImport.map { EurikImportEntity(it.key, it.quantity, it.importedAt) })
             db.numistaDao().clearLinks()
             db.numistaDao().insertLinks(parsed.numistaLinks.map { NumistaLinkEntity(it.coinKey, it.numistaTypeId, it.title, it.createdAt) })
+            // Cache par fiche, indépendant de la collection : ajouté à celui du téléphone, jamais vidé
+            db.numistaDao().putSpecs(parsed.numistaSpecs.map { NumistaSpecsEntity(it.numistaTypeId, it.weight, it.diameter, it.composition, it.fetchedAt) })
         }
         // Photos de la collection remplacée, que la sauvegarde ne reprend pas
         val kept = db.objectDao().photoPaths().toSet()

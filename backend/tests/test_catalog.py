@@ -137,9 +137,9 @@ class FakeSource:
         self.calls += 1
         return self.types_by_issuer.get(issuer, [])
 
-    async def issues(self, type_id):
+    async def issues(self, coin_type):
         self.calls += 1
-        return self.issues_by_type.get(type_id, [])
+        return self.issues_by_type.get(coin_type["id"], [])
 
 
 def build(eurik_dir, source):

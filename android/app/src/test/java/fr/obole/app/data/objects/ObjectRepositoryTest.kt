@@ -6,11 +6,19 @@ import androidx.test.core.app.ApplicationProvider
 import fr.obole.app.data.catalog.CatalogLoader
 import fr.obole.app.data.collection.CollectionRepository
 import fr.obole.app.data.db.CoinEntity
+import fr.obole.app.data.db.NumistaSpecsEntity
 import fr.obole.app.data.db.ObjectType
 import fr.obole.app.data.db.OboleDatabase
 import fr.obole.app.data.db.PhotoSide
+import fr.obole.app.data.numista.NumistaClient
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import okhttp3.Interceptor
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -148,5 +156,48 @@ class ObjectRepositoryTest {
         val pieces = db.objectDao().euroPieces().first()
         assertEquals(3, pieces.regular)
         assertEquals(4, pieces.commemorative)
+    }
+
+    /** Faux Numista : fiche 404 disparue, les autres avec poids, diamètre et métal. */
+    private val numista = NumistaClient(
+        http = {
+            OkHttpClient.Builder().addInterceptor(
+                Interceptor { chain ->
+                    val request = chain.request()
+                    val gone = request.url.encodedPath.endsWith("/types/404")
+                    Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(if (gone) 404 else 200).message("x")
+                        .body((if (gone) "{}" else """{"id":5,"weight":3.75,"size":22,"composition":{"text":"Laiton"}}""").toResponseBody("application/json".toMediaType()))
+                        .build()
+                },
+            ).build()
+        },
+        apiKey = { "k" },
+        pause = {},
+    )
+
+    @Test
+    fun `completer depuis Numista - enregistre par lots, sans attendre la fin`() = runBlocking {
+        val stored = mutableListOf<Int>()
+        repo.fillSpecs((1L..12L).toList(), numista) { _, _ -> stored += runBlocking { db.numistaDao().allSpecs().size } }
+        assertEquals(List(10) { 0 } + listOf(10, 10, 10), stored)
+        assertEquals(12, db.numistaDao().allSpecs().size)
+    }
+
+    @Test
+    fun `completer depuis Numista, fiche disparue sautee, caracteristiques gardees par une saisie ouverte avant`() = runBlocking {
+        val gone = repo.save(note.copy(numistaId = 404))
+        val id = repo.save(note.copy(numistaId = 5))
+        val opened = repo.draft(id)!!
+        assertEquals(listOf(5L, 404L), repo.specsMissing().first())
+
+        repo.fillSpecs(listOf(404L, 5L), numista)
+        assertTrue(repo.specsMissing().first().isEmpty())
+        assertNull(repo.draft(gone)!!.specs!!.weight)
+
+        // Fiche ouverte avant « Compléter », enregistrée après : poids et diamètre lus restent
+        repo.save(opened.copy(year = "1990"))
+        val saved = repo.draft(id)!!
+        assertEquals(NumistaSpecsEntity(5, 3.75, 22.0, "Laiton", saved.specs!!.fetchedAt), saved.specs)
+        assertEquals("1990", saved.year)
     }
 }

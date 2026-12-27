@@ -22,6 +22,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -45,10 +46,18 @@ fun EuroTab() {
     BackHandler(enabled = code != null) { if (series != null) series = null else code = null }
     val country = code
     val years = series
+    // Défilement de chaque niveau gardé au retour (pays, types d'un pays, années d'une série)
+    val screens = rememberSaveableStateHolder()
     when {
-        country == null -> CountryList(onOpen = { code = it.code; name = it.name; series = null })
-        years == null -> TypeGrid(country, name, onOpenYears = { series = it }, onBack = { code = null })
-        else -> SeriesYears(country, name, years, onBack = { series = null })
+        country == null -> screens.SaveableStateProvider("countries") {
+            CountryList(onOpen = { code = it.code; name = it.name; series = null })
+        }
+        years == null -> screens.SaveableStateProvider("types:$country") {
+            TypeGrid(country, name, onOpenYears = { series = it }, onBack = { code = null })
+        }
+        else -> screens.SaveableStateProvider("years:$country:$years") {
+            SeriesYears(country, name, years, onBack = { series = null })
+        }
     }
 }
 
